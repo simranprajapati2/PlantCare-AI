@@ -91,9 +91,9 @@ def inject_css():
             background: rgba(243, 247, 244, 0.85) !important;
             backdrop-filter: blur(6px);
         }
-        .block-container {
+        .block-container, [data-testid="stMainBlockContainer"] {
             max-width: 1240px !important;
-            padding-top: 3.6rem !important;
+            padding-top: 4.5rem !important;
             padding-bottom: 2.5rem !important;
         }
         .stApp { background: #f3f7f4; color: #102619; }
@@ -231,12 +231,21 @@ def render_landing():
 
     st.write("")
     cols = st.columns(4)
-    cards = [
-        ("🌿 Early Disease Detection", "Check 60+ leaf conditions from photo or live camera."),
-        ("✨ Smart Treatment Advice", "Clear precautions, organic steps & 7-day care checklist."),
-        ("📊 Crop Health Analytics", "Track farm plots, weather risk alerts & scan history."),
-        ("🌱 Sustainable Farming", "Download printable PDF care reports & export CSV logs."),
-    ]
+    cards = (
+        [
+            ("🌿 प्रारंभिक रोग पहचान", "फोटो या लाइव कैमरे से 60+ पत्ती रोगों की तुरंत जांच करें।"),
+            ("✨ स्मार्ट उपचार सलाह", "सरल सावधानियां, जैविक उपाय और 7-दिन की देखभाल सूची।"),
+            ("📊 फसल स्वास्थ्य विश्लेषण", "खेतों, मौसम रोग-जोखिम अलर्ट और जांच इतिहास ट्रैक करें।"),
+            ("🌱 टिकाऊ खेती", "प्रिंटेबल PDF देखभाल रिपोर्ट और CSV लॉग डाउनलोड करें।"),
+        ]
+        if is_hi
+        else [
+            ("🌿 Early Disease Detection", "Check 60+ leaf conditions from photo or live camera."),
+            ("✨ Smart Treatment Advice", "Clear precautions, organic steps & 7-day care checklist."),
+            ("📊 Crop Health Analytics", "Track farm plots, weather risk alerts & scan history."),
+            ("🌱 Sustainable Farming", "Download printable PDF care reports & export CSV logs."),
+        ]
+    )
     for col, (title, desc) in zip(cols, cards):
         with col:
             st.markdown(f'<div class="card-box"><h4>{title}</h4><p style="color:#4f6c5a;font-size:14px;">{desc}</p></div>', unsafe_allow_html=True)
