@@ -121,8 +121,8 @@ async def predict(file: UploadFile = File(...), lang: str = Form("en")):
 
 
 class ChatRequest(BaseModel):
-    plant: str
-    disease: str
+    plant: str = "General Crops"
+    disease: str = "Crop Care"
     question: str
     confidence: float | None = None
     class_name: str = ""

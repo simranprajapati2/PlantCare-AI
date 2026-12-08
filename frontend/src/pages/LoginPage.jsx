@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { AlertCircle, CheckCircle2, Leaf, Lock, LogIn, Sprout } from "lucide-react";
 
-export default function LoginPage({ apiBase, onLoginSuccess }) {
+export default function LoginPage({ apiBase, onLoginSuccess, onBackHome }) {
   const [mode, setMode] = useState("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -53,9 +53,21 @@ export default function LoginPage({ apiBase, onLoginSuccess }) {
   return (
     <div className="auth-shell">
       <div className="auth-hero">
-        <div className="auth-brand">
-          <span className="auth-brand-icon"><Leaf size={24} /></span>
-          PlantCare AI
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+          <div className="auth-brand">
+            <span className="auth-brand-icon"><Leaf size={24} /></span>
+            PlantCare AI
+          </div>
+          {onBackHome && (
+            <button
+              type="button"
+              className="secondary"
+              style={{ background: "rgba(255,255,255,0.14)", color: "#fff", borderColor: "rgba(255,255,255,0.28)" }}
+              onClick={onBackHome}
+            >
+              ← Home
+            </button>
+          )}
         </div>
 
         <div className="auth-hero-copy">

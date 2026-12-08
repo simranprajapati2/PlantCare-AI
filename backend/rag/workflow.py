@@ -387,11 +387,13 @@ def answer_followup(
     history: list[dict[str, str]] | None = None,
     lang: str = "en",
 ) -> dict[str, Any]:
+    clean_plant = (plant or "General Crops").strip()
+    clean_disease = (disease or "Crop Care").strip()
     state: PlantCareState = {
         "ml_result": {
-            "plant": plant,
-            "disease": disease,
-            "class_name": class_name or f"{plant}___{disease}".lower().replace(" ", "_"),
+            "plant": clean_plant,
+            "disease": clean_disease,
+            "class_name": class_name or (f"{clean_plant}___{clean_disease}".lower().replace(" ", "_") if clean_plant != "General Crops" else ""),
             "confidence": 1.0,
         },
         "question": question,

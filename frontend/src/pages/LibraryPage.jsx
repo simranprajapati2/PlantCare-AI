@@ -4,10 +4,10 @@ import MarkdownView from "../components/MarkdownView.jsx";
 
 const QUICK_SEARCHES = ["Apple Black Rot", "Tomato Blight", "Soybean Rust", "Rice Blast"];
 
-export default function LibraryPage({ apiBase }) {
+export default function LibraryPage({ apiBase, initialQuery = "" }) {
   const [grouped, setGrouped] = useState({});
   const [filter, setFilter] = useState("");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [searchResults, setSearchResults] = useState([]);
   const [searching, setSearching] = useState(false);
   const [uploadStatus, setUploadStatus] = useState("");
@@ -18,6 +18,12 @@ export default function LibraryPage({ apiBase }) {
       .then((d) => setGrouped(d.grouped || {}))
       .catch(() => {});
   }, [apiBase]);
+
+  useEffect(() => {
+    if (initialQuery && initialQuery.trim()) {
+      executeSearch(initialQuery);
+    }
+  }, [initialQuery]);
 
   const executeSearch = async (text) => {
     const q = text.trim();
