@@ -1,10 +1,32 @@
 import React, { useState } from "react";
-import { History, Printer, Trash2 } from "lucide-react";
+import { Download, History, Printer, Trash2 } from "lucide-react";
 
 export default function HistoryPage({ history, onClear }) {
   const [filter, setFilter] = useState("");
   const accepted = history.filter((x) => x.accepted).length;
   const rejected = history.length - accepted;
+
+  const exportCsv = () => {
+    if (!history.length) return;
+    const headers = ["Date & Time", "Photo File", "Status", "Crop", "Condition", "Confidence"];
+    const escapeCsv = (val) => `"${String(val ?? "").replaceAll('"', '""')}"`;
+    const rows = history.map((r) => [
+      r.time,
+      r.filename,
+      r.accepted ? "Matched" : "Skipped",
+      r.plant,
+      r.disease,
+      `${(Number(r.confidence || 0) * 100).toFixed(1)}%`,
+    ]);
+    const csvContent = [headers.map(escapeCsv).join(","), ...rows.map((row) => row.map(escapeCsv).join(","))].join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "plantcare_scan_history.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const filtered = history.filter((row) => {
     const q = filter.trim().toLowerCase();
@@ -51,6 +73,9 @@ export default function HistoryPage({ history, onClear }) {
                 fontSize: "0.88rem",
               }}
             />
+            <button className="secondary" type="button" onClick={exportCsv} disabled={!history.length}>
+              <Download size={16} /> Export CSV
+            </button>
             <button className="secondary" type="button" onClick={() => window.print()}>
               <Printer size={16} /> Print Summary
             </button>

@@ -7,14 +7,16 @@ import os
 import threading
 from pathlib import Path
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import Response
 from pydantic import BaseModel
 
 from backend.auth import authenticate_user, register_user
 from backend.ml.inference import SUPPORTED_CLASSES, format_label, get_supported_plants, load_model
 from backend.rag.ingest import KB, LOCAL_QDRANT_DIR, ingest_knowledge
 from backend.rag.workflow import answer_followup, get_vectorstore, run_diagnosis_pipeline
+from backend.report_pdf import generate_care_report_pdf
 
 ROOT = Path(__file__).resolve().parents[1]
 load_dotenv(ROOT / ".env")
@@ -190,3 +192,32 @@ def rebuild_index():
         return {"status": "ok", "chunks": count}
     except Exception as e:
         raise HTTPException(500, f"Index refresh failed: {e}") from e
+
+
+@app.post("/api/report-pdf")
+async def export_report_pdf(
+    plant: str = Form(...),
+    disease: str = Form(...),
+    confidence: float = Form(...),
+    advisory_text: str = Form(""),
+    user_name: str = Form("Grower"),
+    sources: str = Form(""),
+    file: UploadFile | None = File(None),
+):
+    img_bytes = await file.read() if file is not None else None
+    src_list = [s.strip() for s in sources.split(",") if s.strip()]
+    pdf_bytes = generate_care_report_pdf(
+        plant=plant,
+        disease=disease,
+        confidence=confidence,
+        advisory_text=advisory_text,
+        user_name=user_name,
+        leaf_image_bytes=img_bytes,
+        sources=src_list,
+    )
+    safe_name = f"plantcare_{plant}_{disease}".lower().replace(" ", "_") + ".pdf"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{safe_name}"'},
+    )

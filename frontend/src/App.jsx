@@ -104,7 +104,7 @@ export default function App() {
         {page === "home" && (
           <HomePage user={user} health={health} historyCount={history.length} onNavigate={setPage} />
         )}
-        {page === "diagnose" && <DiagnosePage apiBase={API} onSaveHistory={addHistory} />}
+        {page === "diagnose" && <DiagnosePage apiBase={API} user={user} onSaveHistory={addHistory} />}
         {page === "library" && <LibraryPage apiBase={API} />}
         {page === "history" && <HistoryPage history={history} onClear={clearHistory} />}
       </main>

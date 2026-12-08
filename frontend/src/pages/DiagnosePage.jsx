@@ -3,6 +3,7 @@ import {
   Activity,
   AlertCircle,
   CheckCircle2,
+  Download,
   Image as ImageIcon,
   Leaf,
   LoaderCircle,
@@ -22,12 +23,13 @@ const QUICK_QUESTIONS = [
   "Give me another prevention tip",
 ];
 
-export default function DiagnosePage({ apiBase, onSaveHistory }) {
+export default function DiagnosePage({ apiBase, user, onSaveHistory }) {
   const input = useRef(null);
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState("");
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
   const [question, setQuestion] = useState("");
@@ -125,6 +127,37 @@ export default function DiagnosePage({ apiBase, onSaveHistory }) {
     setError("");
     setChat([]);
     if (input.current) input.current.value = "";
+  };
+
+  const downloadPdf = async () => {
+    if (!result?.prediction) return;
+    setDownloadingPdf(true);
+    try {
+      const fd = new FormData();
+      fd.append("plant", result.prediction.plant);
+      fd.append("disease", result.prediction.disease);
+      fd.append("confidence", String(result.prediction.confidence));
+      fd.append("advisory_text", result.advisory?.answer || "");
+      fd.append("user_name", user?.name || "Grower");
+      fd.append("sources", (result.advisory?.sources || []).join(", "));
+      if (file) fd.append("file", file);
+
+      const res = await fetch(`${apiBase}/api/report-pdf`, { method: "POST", body: fd });
+      if (!res.ok) throw new Error("Failed to generate PDF report.");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `plantcare_${result.prediction.plant}_${result.prediction.disease}.pdf`
+        .toLowerCase()
+        .replaceAll(" ", "_");
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err.message || "PDF export failed.");
+    } finally {
+      setDownloadingPdf(false);
+    }
   };
 
   return (
@@ -230,9 +263,14 @@ export default function DiagnosePage({ apiBase, onSaveHistory }) {
             </div>
             <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
               {result?.prediction && (
-                <button className="secondary no-print" type="button" onClick={() => window.print()}>
-                  <Printer size={16} /> Print Report
-                </button>
+                <>
+                  <button className="secondary no-print" type="button" onClick={downloadPdf} disabled={downloadingPdf}>
+                    <Download size={16} /> {downloadingPdf ? "PDF..." : "Download PDF"}
+                  </button>
+                  <button className="secondary no-print" type="button" onClick={() => window.print()}>
+                    <Printer size={16} /> Print
+                  </button>
+                </>
               )}
               <div className="head-icon"><Activity size={20} /></div>
             </div>

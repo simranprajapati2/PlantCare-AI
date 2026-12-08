@@ -2,6 +2,8 @@
 PlantCare AI — Streamlit Web Application (Horizontal Topbar UI matching PlantCare AI React UX).
 """
 
+import csv
+import io
 import os
 from datetime import datetime
 from pathlib import Path
@@ -31,6 +33,7 @@ from backend.auth import authenticate_user, register_user
 from backend.ml.inference import SUPPORTED_CLASSES, format_label, get_supported_plants, load_model
 from backend.rag.ingest import KB, ingest_knowledge
 from backend.rag.workflow import answer_followup, get_vectorstore, run_diagnosis_pipeline
+from backend.report_pdf import generate_care_report_pdf
 
 
 def inject_css():
@@ -202,6 +205,8 @@ def init_session():
         st.session_state.history = []
     if "last_result" not in st.session_state:
         st.session_state.last_result = None
+    if "last_image_bytes" not in st.session_state:
+        st.session_state.last_image_bytes = None
     if "chat" not in st.session_state:
         st.session_state.chat = []
 
@@ -401,6 +406,7 @@ def render_diagnose():
                         raw = uploaded.getvalue()
                         res = run_diagnosis_pipeline(raw)
                         st.session_state.last_result = res
+                        st.session_state.last_image_bytes = raw
                         st.session_state.chat = []
                         st.session_state.history.insert(0, {
                             "Date & Time": datetime.now().strftime("%Y-%m-%d %H:%M"),
@@ -445,10 +451,30 @@ def render_diagnose():
 
                 st.write("---")
                 st.write("**Simple Care, Treatment & Precautions**")
-                st.markdown(clean_markdown(res.get("advisory", {}).get("answer", "")))
+                advisory_txt = res.get("advisory", {}).get("answer", "")
+                st.markdown(clean_markdown(advisory_txt))
                 sources = res.get("advisory", {}).get("sources", [])
                 if sources:
                     st.caption(f"Reference guide used: {', '.join(dict.fromkeys(sources))}")
+
+                pdf_bytes = generate_care_report_pdf(
+                    plant=pred["plant"],
+                    disease=pred["disease"],
+                    confidence=float(pred["confidence"]),
+                    advisory_text=advisory_txt,
+                    user_name=st.session_state.user.get("name", "Grower"),
+                    leaf_image_bytes=st.session_state.get("last_image_bytes"),
+                    sources=sources,
+                )
+                pdf_filename = f"plantcare_{pred['plant']}_{pred['disease']}".lower().replace(" ", "_") + ".pdf"
+                st.download_button(
+                    label="📄 Download PDF Care Report",
+                    data=pdf_bytes,
+                    file_name=pdf_filename,
+                    mime="application/pdf",
+                    type="primary",
+                    use_container_width=True,
+                )
 
     res = st.session_state.last_result
     if res and res.get("accepted"):
@@ -576,9 +602,25 @@ def render_history():
 
     st.write("")
     with st.container(border=True):
-        col_f, col_c = st.columns([3, 1])
+        col_f, col_csv, col_c = st.columns([2.6, 1.1, 1])
         with col_f:
             f_txt = st.text_input("Filter history", placeholder="Search by crop, condition, or filename...")
+        with col_csv:
+            st.write("")
+            st.write("")
+            if hist:
+                buf = io.StringIO()
+                writer = csv.DictWriter(buf, fieldnames=list(hist[0].keys()))
+                writer.writeheader()
+                writer.writerows(hist)
+                st.download_button(
+                    "📥 Export CSV",
+                    data=buf.getvalue().encode("utf-8"),
+                    file_name="plantcare_scan_history.csv",
+                    mime="text/csv",
+                    type="primary",
+                    use_container_width=True,
+                )
         with col_c:
             st.write("")
             st.write("")
