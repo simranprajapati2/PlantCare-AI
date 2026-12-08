@@ -28,7 +28,7 @@ CNN_MODEL_ID = os.getenv(
     "CNN_MODEL_ID",
     "linkanjarad/mobilenet_v2_1.0_224-plant-disease-identification",
 ).strip()
-THRESHOLD = float(os.getenv("CONFIDENCE_THRESHOLD", 0.55))
+THRESHOLD = float(os.getenv("CONFIDENCE_THRESHOLD", 0.28))
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 SUPPORTED_CLASSES: list[str] = [
@@ -116,12 +116,38 @@ def load_model():
         _cnn_model.eval()
 
 
+KNOWN_PLANTS = (
+    "pepper, bell", "bell pepper", "pepper bell", "cherry (including sour)", "corn (maize)",
+    "apple", "blueberry", "cherry", "corn", "grape", "orange", "peach",
+    "pepper", "potato", "raspberry", "soybean", "squash", "strawberry", "tomato",
+)
+
+
 def _map_hf_label(hf_label: str) -> tuple[str, str, str]:
     clean = re.sub(r"\bwith\b", "___", hf_label, flags=re.IGNORECASE)
     canon = NORM_TO_CANONICAL.get(norm_label(clean))
     if canon:
         p, d = format_label(canon)
         return canon, p, d
+
+    low = hf_label.strip().lower()
+    if "healthy" in low:
+        plant_raw = re.sub(r"\b(healthy|plant|leaf|leaves)\b", "", low).strip(" ,_-")
+        plant_title = plant_raw.title() if plant_raw else "Plant"
+        canon_guess = NORM_TO_CANONICAL.get(norm_label(f"{plant_raw}___healthy"), f"{plant_raw}___healthy")
+        return canon_guess, plant_title, "Healthy"
+
+    for kp in KNOWN_PLANTS:
+        if low.startswith(kp):
+            rest = low[len(kp):].strip(" ,_-")
+            plant_clean = "Bell Pepper" if "pepper" in kp else kp.split("(")[0].strip().title()
+            disease_clean = rest.title() if rest else "Leaf Condition"
+            # Try matching canonical like Apple___Apple_scab or Corn_(maize)___Northern_Leaf_Blight
+            for cand_key, cand_val in NORM_TO_CANONICAL.items():
+                if cand_key.startswith(norm_label(plant_clean)) and norm_label(rest) in cand_key:
+                    p, d = format_label(cand_val)
+                    return cand_val, p, d
+            return f"{norm_label(plant_clean)}___{norm_label(disease_clean)}", plant_clean, disease_clean
 
     plant, disease = format_label(hf_label)
     canon = NORM_TO_CANONICAL.get(norm_label(f"{plant}___{disease}"), f"{plant}___{disease}")
@@ -215,6 +241,8 @@ def predict_bytes(raw: bytes) -> dict[str, Any]:
     if image.width < 80 or image.height < 80:
         raise ValueError("Image is too small. Upload a clear leaf photo.")
 
+    threshold = float(os.getenv("CONFIDENCE_THRESHOLD", THRESHOLD))
+
     # Step 1: Run PyTorch MobileNetV2 CNN
     cnn_out = run_pytorch_cnn(image)
     cnn_preds = cnn_out["top_predictions"]
@@ -253,13 +281,13 @@ def predict_bytes(raw: bytes) -> dict[str, Any]:
                 "confidence": 0.0,
             }
 
-        if cnn_top1["confidence"] >= THRESHOLD:
+        if cnn_top1["confidence"] >= threshold:
             chosen = cnn_top1
             preds_list = cnn_preds
             engine = "PyTorch MobileNetV2 CNN"
         else:
             canon = NORM_TO_CANONICAL.get(norm_label(guard_label))
-            if canon and guard_conf >= THRESHOLD:
+            if canon and guard_conf >= threshold:
                 p, d = format_label(canon)
                 chosen = {
                     "label": canon,
@@ -276,7 +304,7 @@ def predict_bytes(raw: bytes) -> dict[str, Any]:
                     "classifier_engine": "PyTorch MobileNetV2 CNN",
                     "message": (
                         f"Image could not be classified confidently (CNN guess: {cnn_top1['label']} at "
-                        f"{cnn_top1['confidence'] * 100:.1f}%, required >= {THRESHOLD * 100:.0f}%)."
+                        f"{cnn_top1['confidence'] * 100:.1f}%, required >= {threshold * 100:.0f}%)."
                     ),
                     "confidence": cnn_top1["confidence"],
                 }
@@ -296,14 +324,14 @@ def predict_bytes(raw: bytes) -> dict[str, Any]:
                 "confidence": 0.0,
             }
 
-        if cnn_top1["confidence"] < THRESHOLD or cnn_out["entropy_ratio"] > 0.65:
+        if cnn_top1["confidence"] < threshold or cnn_out["entropy_ratio"] > 0.80:
             return {
                 "accepted": False,
                 "status": "uncertain",
                 "classifier_engine": "PyTorch MobileNetV2 CNN",
                 "message": (
                     f"Image could not be classified confidently (CNN guess: {cnn_top1['label']} at "
-                    f"{cnn_top1['confidence'] * 100:.1f}%, required >= {THRESHOLD * 100:.0f}%). "
+                    f"{cnn_top1['confidence'] * 100:.1f}%, required >= {threshold * 100:.0f}%). "
                     "Upload a clear supported plant leaf image."
                 ),
                 "confidence": cnn_top1["confidence"],
