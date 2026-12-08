@@ -1,5 +1,5 @@
 """
-PlantCare AI — Streamlit Web Application (Horizontal Topbar UI matching PlantCare AI React UX).
+PlantCare AI — Streamlit Web Application (Horizontal Topbar UI + All 5 Smart Features).
 """
 
 import csv
@@ -21,7 +21,6 @@ st.set_page_config(
 ROOT = Path(__file__).resolve().parent
 load_dotenv(ROOT / ".env")
 
-# Bridge Streamlit Cloud Secrets into os.environ when deployed on share.streamlit.io
 try:
     for k, v in st.secrets.items():
         if isinstance(v, (str, int, float, bool)):
@@ -30,154 +29,149 @@ except Exception:
     pass
 
 from backend.auth import authenticate_user, register_user
+from backend.care_features import fetch_weather_risk
 from backend.ml.inference import SUPPORTED_CLASSES, format_label, get_supported_plants, load_model
 from backend.rag.ingest import KB, ingest_knowledge
 from backend.rag.workflow import answer_followup, get_vectorstore, run_diagnosis_pipeline
 from backend.report_pdf import generate_care_report_pdf
+
+UI_TEXT = {
+    "en": {
+        "nav_dash": "🏠 Dashboard",
+        "nav_diag": "✨ Leaf Diagnosis",
+        "nav_lib": "📚 Crop Library",
+        "nav_hist": "📊 Scan History",
+        "logout": "🚪 Logout",
+        "hero_title": "Spot leaf diseases early.",
+        "hero_em": "Protect every harvest.",
+        "hero_sub": "Check any leaf photo for diseases, get live weather risk alerts, follow a 7-day care checklist, and download PDF care reports.",
+        "btn_check_leaf": "✨ Check a Leaf Photo",
+        "btn_browse": "📚 Browse Crop Guides",
+        "wx_title": "🌦️ Live Weather Disease-Risk Alert",
+        "wx_sub": "Check local humidity & temperature to prevent fungal disease spread.",
+        "wx_btn": "Check Risk",
+        "step1_title": "Upload or Capture Leaf Photo",
+        "step1_sub": "Use a clear, bright close-up photo of one leaf for best accuracy.",
+        "tab_upload": "📁 Upload Photo",
+        "tab_camera": "📸 Take Photo (Camera)",
+        "analyze_btn": "✨ Check Leaf Health",
+        "clear_btn": "Clear",
+        "step2_title": "Health Report & Precautions",
+        "step2_sub": "Crop identification, risk level, and recommended precautions.",
+        "checklist_title": "🌿 7-Day Care & Spray Reminder Checklist",
+        "specialist_title": "💬 Ask Crop Specialist",
+        "specialist_sub": "Tap a quick question or ask anything about caring for this crop.",
+        "quick_qs": [
+            "What precautions should I follow?",
+            "Any organic or neem spray options?",
+            "How should I water this crop?",
+            "Give me another prevention tip",
+        ],
+        "pdf_btn": "📄 Download PDF Care Report",
+        "csv_btn": "📥 Export CSV",
+    },
+    "hi": {
+        "nav_dash": "🏠 डैशबोर्ड",
+        "nav_diag": "✨ पत्ती जांच",
+        "nav_lib": "📚 फसल गाइड",
+        "nav_hist": "📊 जांच इतिहास",
+        "logout": "🚪 लॉगआउट",
+        "hero_title": "पत्ती के रोग को जल्दी पहचानें।",
+        "hero_em": "अपनी फसल को सुरक्षित रखें।",
+        "hero_sub": "किसी भी पत्ती की फोटो से रोग की जांच करें, मौसम का जोखिम देखें, 7-दिन की देखभाल चेकलिस्ट पाएं और PDF रिपोर्ट डाउनलोड करें।",
+        "btn_check_leaf": "✨ पत्ती की जांच करें",
+        "btn_browse": "📚 फसल गाइड देखें",
+        "wx_title": "🌦️ लाइव मौसम रोग-जोखिम अलर्ट",
+        "wx_sub": "अपने शहर की नमी और तापमान के अनुसार फंगल रोग का खतरा जांचें।",
+        "wx_btn": "जोखिम जांचें",
+        "step1_title": "पत्ती की फोटो अपलोड करें या खींचें",
+        "step1_sub": "सही जांच के लिए रोशनी में एक पत्ती की साफ फोटो लें।",
+        "tab_upload": "📁 फोटो अपलोड",
+        "tab_camera": "📸 कैमरे से फोटो लें",
+        "analyze_btn": "✨ पत्ती की जांच करें",
+        "clear_btn": "साफ करें",
+        "step2_title": "स्वास्थ्य रिपोर्ट और सावधानियां",
+        "step2_sub": "फसल की पहचान, जोखिम स्तर और देखभाल के उपाय।",
+        "checklist_title": "🌿 7-दिन की देखभाल और स्प्रे रिमाइंडर चेकलिस्ट",
+        "specialist_title": "💬 फसल विशेषज्ञ से पूछें",
+        "specialist_sub": "नीचे दिए सवाल पर क्लिक करें या अपना सवाल लिखें।",
+        "quick_qs": [
+            "मुझे क्या सावधानियां रखनी चाहिए?",
+            "क्या कोई जैविक या नीम का उपाय है?",
+            "इस फसल को पानी कैसे देना चाहिए?",
+            "एक और बचाव का उपाय बताएं",
+        ],
+        "pdf_btn": "📄 PDF देखभाल रिपोर्ट डाउनलोड करें",
+        "csv_btn": "📥 CSV डाउनलोड करें",
+    },
+}
+
+
+def t(key: str):
+    return UI_TEXT[st.session_state.get("lang", "en")][key]
 
 
 def inject_css():
     st.markdown(
         """
         <style>
-        /* Hide Streamlit sidebar and extra chrome for a real web-app feel */
         [data-testid="stSidebar"], [data-testid="collapsedControl"] { display: none !important; }
         #MainMenu, footer { visibility: hidden; }
-        .block-container {
-            max-width: 1240px !important;
-            padding-top: 1.2rem !important;
-            padding-bottom: 2.5rem !important;
-        }
-        .stApp {
-            background: radial-gradient(circle at top right, #e5f5ea 0%, #f3f7f4 48%);
-            color: #102619;
-        }
+        .block-container { max-width: 1240px !important; padding-top: 1.1rem !important; padding-bottom: 2.5rem !important; }
+        .stApp { background: radial-gradient(circle at top right, #e5f5ea 0%, #f3f7f4 48%); color: #102619; }
 
-        /* Green primary buttons & clean secondary buttons */
         button[kind="primary"] {
             background: linear-gradient(135deg, #16a34a 0%, #15803d 100%) !important;
-            color: #ffffff !important;
-            border: none !important;
-            border-radius: 11px !important;
-            font-weight: 700 !important;
-            box-shadow: 0 3px 10px rgba(21, 128, 61, 0.18) !important;
+            color: #ffffff !important; border: none !important; border-radius: 11px !important;
+            font-weight: 700 !important; box-shadow: 0 3px 10px rgba(21, 128, 61, 0.18) !important;
         }
-        button[kind="primary"]:hover {
-            background: linear-gradient(135deg, #15803d 0%, #166534 100%) !important;
-        }
+        button[kind="primary"]:hover { background: linear-gradient(135deg, #15803d 0%, #166534 100%) !important; }
         button[kind="secondary"] {
-            background: #ffffff !important;
-            color: #102619 !important;
-            border: 1px solid #d5e5da !important;
-            border-radius: 11px !important;
-            font-weight: 600 !important;
+            background: #ffffff !important; color: #102619 !important;
+            border: 1px solid #d5e5da !important; border-radius: 11px !important; font-weight: 600 !important;
         }
-        button[kind="secondary"]:hover {
-            background: #eef6f0 !important;
-            border-color: #86efac !important;
-        }
+        button[kind="secondary"]:hover { background: #eef6f0 !important; border-color: #86efac !important; }
 
-        /* Clean Horizontal Navbar Strip */
         .topbar-wrap {
-            background: rgba(255, 255, 255, 0.92);
-            border: 1px solid #d5e5da;
-            border-radius: 16px;
-            padding: 12px 20px;
-            margin-bottom: 20px;
+            background: rgba(255, 255, 255, 0.94); border: 1px solid #d5e5da;
+            border-radius: 16px; padding: 10px 18px; margin-bottom: 18px;
             box-shadow: 0 2px 10px rgba(16, 38, 25, 0.04);
         }
-        .brand-logo {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            font-size: 20px;
-            font-weight: 800;
-            color: #102619;
-            padding-top: 4px;
-        }
+        .brand-logo { display: flex; align-items: center; gap: 8px; font-size: 19px; font-weight: 800; color: #102619; padding-top: 4px; }
         .brand-logo span { color: #15803d; }
-        .brand-icon {
-            background: #dcfce7;
-            color: #15803d;
-            padding: 6px 9px;
-            border-radius: 10px;
-            font-size: 18px;
-        }
+        .brand-icon { background: #dcfce7; color: #15803d; padding: 5px 8px; border-radius: 9px; font-size: 17px; }
         .user-pill {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            background: #eef6f0;
-            border: 1px solid #d5e5da;
-            color: #102619;
-            padding: 7px 14px;
-            border-radius: 999px;
-            font-size: 13px;
-            font-weight: 700;
-            width: 100%;
-            margin-top: 2px;
+            display: inline-flex; align-items: center; justify-content: center;
+            background: #eef6f0; border: 1px solid #d5e5da; color: #102619;
+            padding: 6px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 700; width: 100%; margin-top: 3px;
         }
-
-        /* Cards & Hero */
         .hero-box {
             background: linear-gradient(135deg, #ffffff 0%, #e7f6ec 100%);
-            border: 1px solid #d5e5da;
-            border-radius: 20px;
-            padding: 30px;
-            margin-bottom: 20px;
-            box-shadow: 0 2px 10px rgba(16, 38, 25, 0.04);
+            border: 1px solid #d5e5da; border-radius: 20px; padding: 28px; margin-bottom: 18px;
         }
         .hero-badge {
-            display: inline-block;
-            background: #dcfce7;
-            color: #15803d;
-            font-weight: 700;
-            font-size: 12px;
-            padding: 4px 12px;
-            border-radius: 999px;
-            margin-bottom: 10px;
+            display: inline-block; background: #dcfce7; color: #15803d;
+            font-weight: 700; font-size: 12px; padding: 4px 12px; border-radius: 999px; margin-bottom: 10px;
         }
         .card-box {
-            background: #ffffff;
-            border: 1px solid #d5e5da;
-            border-radius: 18px;
-            padding: 20px;
-            margin-bottom: 14px;
-            box-shadow: 0 2px 10px rgba(16, 38, 25, 0.04);
+            background: #ffffff; border: 1px solid #d5e5da; border-radius: 16px; padding: 18px; margin-bottom: 12px;
         }
-        .step-tag {
-            font-size: 11px;
-            font-weight: 800;
-            color: #15803d;
-            letter-spacing: 0.06em;
-            margin-bottom: 2px;
-        }
+        .step-tag { font-size: 11px; font-weight: 800; color: #15803d; letter-spacing: 0.06em; margin-bottom: 2px; }
         .result-banner {
             background: linear-gradient(135deg, #f3faf5 0%, #e7f6ec 100%);
-            border: 1px solid #bfe3ca;
-            border-radius: 16px;
-            padding: 18px;
-            margin-bottom: 14px;
+            border: 1px solid #bfe3ca; border-radius: 16px; padding: 18px; margin-bottom: 14px;
         }
+        .sev-pill { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 800; margin-top: 6px; }
+        .sev-green { background: #dcfce7; color: #166534; }
+        .sev-amber { background: #fef3c7; color: #92400e; }
+        .sev-red { background: #fee2e2; color: #991b1b; }
         .crop-pill {
-            display: inline-block;
-            background: #eef6f0;
-            border: 1px solid #d5e5da;
-            color: #102619;
-            padding: 4px 10px;
-            border-radius: 999px;
-            font-size: 12px;
-            font-weight: 600;
-            margin: 3px 4px 3px 0;
+            display: inline-block; background: #eef6f0; border: 1px solid #d5e5da; color: #102619;
+            padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; margin: 3px 4px 3px 0;
         }
         .app-footer {
-            margin-top: 28px;
-            padding-top: 14px;
-            border-top: 1px solid #d5e5da;
-            display: flex;
-            justify-content: space-between;
-            color: #4f6c5a;
-            font-size: 13px;
+            margin-top: 26px; padding-top: 14px; border-top: 1px solid #d5e5da;
+            display: flex; justify-content: space-between; color: #4f6c5a; font-size: 13px;
         }
         </style>
         """,
@@ -197,36 +191,36 @@ def clean_markdown(text: str) -> str:
 
 
 def init_session():
-    if "user" not in st.session_state:
-        st.session_state.user = None
-    if "page" not in st.session_state:
-        st.session_state.page = "Leaf Diagnosis"
-    if "history" not in st.session_state:
-        st.session_state.history = []
-    if "last_result" not in st.session_state:
-        st.session_state.last_result = None
-    if "last_image_bytes" not in st.session_state:
-        st.session_state.last_image_bytes = None
-    if "chat" not in st.session_state:
-        st.session_state.chat = []
+    defaults = {
+        "user": None,
+        "page": "Leaf Diagnosis",
+        "lang": "en",
+        "history": [],
+        "last_result": None,
+        "last_image_bytes": None,
+        "chat": [],
+        "checklist_done": {},
+        "weather_city": "Pune",
+        "weather_data": None,
+    }
+    for k, v in defaults.items():
+        if k not in st.session_state:
+            st.session_state[k] = v
 
 
 def render_topbar():
     user = st.session_state.user
     st.markdown('<div class="topbar-wrap">', unsafe_allow_html=True)
-    cols = st.columns([2.2, 1.3, 1.4, 1.7, 1.3, 1.3, 1.1], gap="small")
+    cols = st.columns([2.0, 1.25, 1.35, 1.35, 1.25, 0.95, 1.1, 1.0], gap="small")
 
     with cols[0]:
-        st.markdown(
-            '<div class="brand-logo"><span class="brand-icon">🌿</span> PlantCare <span>AI</span></div>',
-            unsafe_allow_html=True,
-        )
+        st.markdown('<div class="brand-logo"><span class="brand-icon">🌿</span> PlantCare <span>AI</span></div>', unsafe_allow_html=True)
 
     nav_items = [
-        ("🏠 Dashboard", "Dashboard"),
-        ("✨ Leaf Diagnosis", "Leaf Diagnosis"),
-        ("📚 Crop Encyclopedia", "Crop Encyclopedia"),
-        ("📊 Scan History", "Scan History"),
+        (t("nav_dash"), "Dashboard"),
+        (t("nav_diag"), "Leaf Diagnosis"),
+        (t("nav_lib"), "Crop Encyclopedia"),
+        (t("nav_hist"), "Scan History"),
     ]
     for i, (label, page_key) in enumerate(nav_items, start=1):
         with cols[i]:
@@ -236,10 +230,16 @@ def render_topbar():
                 st.rerun()
 
     with cols[5]:
-        st.markdown(f'<div class="user-pill">👤 {user["name"]}</div>', unsafe_allow_html=True)
+        next_lang_label = "🌐 हिंदी" if st.session_state.lang == "en" else "🌐 EN"
+        if st.button(next_lang_label, key="lang_toggle", type="secondary", use_container_width=True):
+            st.session_state.lang = "hi" if st.session_state.lang == "en" else "en"
+            st.rerun()
 
     with cols[6]:
-        if st.button("🚪 Logout", key="top_logout", type="secondary", use_container_width=True):
+        st.markdown(f'<div class="user-pill">👤 {user["name"]}</div>', unsafe_allow_html=True)
+
+    with cols[7]:
+        if st.button(t("logout"), key="top_logout", type="secondary", use_container_width=True):
             st.session_state.user = None
             st.session_state.last_result = None
             st.session_state.chat = []
@@ -255,17 +255,17 @@ def render_login():
             """
             <div class="hero-box" style="background: linear-gradient(155deg, #0d3820 0%, #15803d 100%); color: white; min-height: 440px;">
                 <h2 style="color:white; margin:0;">🌿 PlantCare AI</h2>
-                <h1 style="color:white; margin-top: 26px; font-size: 2.1rem; line-height: 1.2;">
+                <h1 style="color:white; margin-top: 24px; font-size: 2.1rem; line-height: 1.2;">
                     Smart Crop Health &amp; Leaf Disease Advisory
                 </h1>
                 <p style="color:#dcfce7; font-size:15.5px; margin-top:14px;">
-                    Identify leaf diseases in seconds across 19+ crops, receive safe treatment and prevention
-                    guidelines, and keep track of every field inspection in one place.
+                    Check leaves via upload or live camera, track weather disease risk, follow a 7-day
+                    care reminder checklist, and switch anytime between English and हिंदी.
                 </p>
-                <div style="color:#ecfdf5; margin-top:24px; line-height:2;">
-                    ✅ Instant leaf disease screening across 60+ conditions<br/>
-                    🌱 Practical care steps and crop precautions<br/>
-                    🛡️ Automatic filtering of non-leaf or unsupported photos
+                <div style="color:#ecfdf5; margin-top:22px; line-height:2;">
+                    ✅ Instant leaf disease check across 60+ conditions<br/>
+                    🌦️ Live humidity &amp; fungal risk alerts<br/>
+                    🌿 7-Day care checklist &amp; downloadable PDF reports
                 </div>
             </div>
             """,
@@ -277,23 +277,20 @@ def render_login():
             tab_in, tab_up = st.tabs(["Sign In", "Create Account"])
             with tab_in:
                 st.subheader("Welcome back")
-                st.caption("Sign in to access leaf diagnosis, crop guides, and scan history.")
+                st.caption("Sign in to access leaf diagnosis, weather alerts, and scan history.")
                 with st.form("login_form"):
                     email = st.text_input("Email Address", placeholder="name@example.com")
                     password = st.text_input("Password", type="password", placeholder="Enter password")
-                    submitted = st.form_submit_button("Sign In", type="primary", use_container_width=True)
-                    if submitted:
+                    if st.form_submit_button("Sign In", type="primary", use_container_width=True):
                         try:
-                            user = authenticate_user(email, password)
-                            st.session_state.user = user
+                            st.session_state.user = authenticate_user(email, password)
                             st.session_state.page = "Leaf Diagnosis"
                             st.rerun()
                         except ValueError as exc:
                             st.error(str(exc))
 
                 if st.button("Continue with Demo Farmer Account", type="secondary", use_container_width=True):
-                    user = authenticate_user("farmer@plantcare.ai", "farmer123")
-                    st.session_state.user = user
+                    st.session_state.user = authenticate_user("farmer@plantcare.ai", "farmer123")
                     st.session_state.page = "Leaf Diagnosis"
                     st.rerun()
 
@@ -303,15 +300,43 @@ def render_login():
                     name = st.text_input("Full Name", placeholder="e.g. Simran Prajapati")
                     reg_email = st.text_input("Email Address", placeholder="name@example.com")
                     reg_pass = st.text_input("Password (min 6 characters)", type="password")
-                    reg_btn = st.form_submit_button("Create Account", type="primary", use_container_width=True)
-                    if reg_btn:
+                    if st.form_submit_button("Create Account", type="primary", use_container_width=True):
                         try:
-                            user = register_user(name, reg_email, reg_pass)
-                            st.session_state.user = user
+                            st.session_state.user = register_user(name, reg_email, reg_pass)
                             st.session_state.page = "Leaf Diagnosis"
                             st.rerun()
                         except ValueError as exc:
                             st.error(str(exc))
+
+
+def render_weather_widget():
+    with st.container(border=True):
+        st.subheader(t("wx_title"))
+        st.caption(t("wx_sub"))
+        c1, c2 = st.columns([3, 1])
+        with c1:
+            city = st.text_input("City / District", value=st.session_state.weather_city, label_visibility="collapsed", placeholder="Enter city (e.g. Pune, Indore, Delhi)")
+        with c2:
+            if st.button(t("wx_btn"), key="wx_check_btn", type="primary", use_container_width=True):
+                st.session_state.weather_city = city
+                try:
+                    st.session_state.weather_data = fetch_weather_risk(city, lang=st.session_state.lang)
+                except Exception as exc:
+                    st.error(str(exc))
+
+        wx = st.session_state.weather_data
+        if wx:
+            m1, m2, m3, m4 = st.columns(4)
+            m1.metric("Location", wx["location"].split(",")[0])
+            m2.metric("Temp", f"{wx['temperature_c']}°C")
+            m3.metric("Humidity", f"{wx['humidity']}%")
+            m4.metric("Risk", wx["risk_level"])
+            if wx["risk_level"] == "High":
+                st.warning(wx["alert"])
+            elif wx["risk_level"] == "Medium":
+                st.info(wx["alert"])
+            else:
+                st.success(wx["alert"])
 
 
 def render_dashboard():
@@ -319,12 +344,9 @@ def render_dashboard():
     st.markdown(
         f"""
         <div class="hero-box">
-            <span class="hero-badge">HELLO, {user['name'].upper()} • READY TO CHECK YOUR CROPS</span>
-            <h1 style="margin:6px 0;">Spot leaf diseases early. <span style="color:#15803d;">Protect every harvest.</span></h1>
-            <p style="color:#4f6c5a; font-size:16px; max-width:720px;">
-                Take a quick photo of any plant leaf to see what is affecting your crop, get clear care and
-                precaution steps, and keep a clean record of all your field checks.
-            </p>
+            <span class="hero-badge">HELLO, {user['name'].upper()}</span>
+            <h1 style="margin:6px 0;">{t("hero_title")} <span style="color:#15803d;">{t("hero_em")}</span></h1>
+            <p style="color:#4f6c5a; font-size:16px; max-width:740px;">{t("hero_sub")}</p>
         </div>
         """,
         unsafe_allow_html=True,
@@ -332,38 +354,29 @@ def render_dashboard():
 
     c1, c2, _ = st.columns([1.2, 1.2, 2])
     with c1:
-        if st.button("✨ Check a Leaf Photo", type="primary", use_container_width=True):
+        if st.button(t("btn_check_leaf"), type="primary", use_container_width=True):
             st.session_state.page = "Leaf Diagnosis"
             st.rerun()
     with c2:
-        if st.button("📚 Browse Crop Guides", type="secondary", use_container_width=True):
+        if st.button(t("btn_browse"), type="secondary", use_container_width=True):
             st.session_state.page = "Crop Encyclopedia"
             st.rerun()
 
     st.write("")
     kb_count = len([p for p in KB.glob("*") if p.is_file() and p.name.lower() not in {"readme.md", "disease_care_template.md"}]) if KB.exists() else 0
     m1, m2, m3, m4 = st.columns(4)
-    with m1:
-        with st.container(border=True):
-            st.metric("Leaf Conditions", len(SUPPORTED_CLASSES))
-    with m2:
-        with st.container(border=True):
-            st.metric("Crops Supported", len(get_supported_plants()))
-    with m3:
-        with st.container(border=True):
-            st.metric("Care Reference Guides", kb_count)
-    with m4:
-        with st.container(border=True):
-            st.metric("Your Past Checks", len(st.session_state.history))
+    for col, lbl, val in [
+        (m1, "Leaf Conditions", len(SUPPORTED_CLASSES)),
+        (m2, "Crops Supported", len(get_supported_plants())),
+        (m3, "Care Guides", kb_count),
+        (m4, "Saved Checks", len(st.session_state.history)),
+    ]:
+        with col:
+            with st.container(border=True):
+                st.metric(lbl, val)
 
     st.write("")
-    f1, f2, f3 = st.columns(3)
-    with f1:
-        st.markdown('<div class="card-box"><h4>🌿 1. Check Leaf Health</h4><p style="color:#4f6c5a;">Upload a leaf photo to find the crop condition, warning signs, and easy precautions.</p></div>', unsafe_allow_html=True)
-    with f2:
-        st.markdown('<div class="card-box"><h4>📖 2. Crop Encyclopedia</h4><p style="color:#4f6c5a;">Search simple care guides for any plant or add your own reference guide files.</p></div>', unsafe_allow_html=True)
-    with f3:
-        st.markdown('<div class="card-box"><h4>📊 3. Scan History</h4><p style="color:#4f6c5a;">See all your previous leaf checks in one table and track field health over time.</p></div>', unsafe_allow_html=True)
+    render_weather_widget()
 
 
 def ask_specialist(pred: dict, q: str):
@@ -375,6 +388,7 @@ def ask_specialist(pred: dict, q: str):
         question=q,
         class_name=pred.get("class_name", ""),
         history=prev_chat,
+        lang=st.session_state.lang,
     )
     st.session_state.chat.append({"role": "assistant", "text": resp["answer"]})
 
@@ -385,59 +399,81 @@ def render_diagnose():
     with col_l:
         with st.container(border=True):
             st.markdown('<div class="step-tag">STEP 01</div>', unsafe_allow_html=True)
-            st.subheader("Upload Leaf Photo")
-            st.caption("Use a clear, bright close-up photo of one leaf for best accuracy.")
-            uploaded = st.file_uploader("Choose a JPG, PNG, or WEBP photo", type=["jpg", "jpeg", "png", "webp"])
-            if uploaded:
-                img = Image.open(uploaded)
-                st.image(img, caption="Selected leaf photo", use_container_width=True)
+            st.subheader(t("step1_title"))
+            st.caption(t("step1_sub"))
+
+            tab_u, tab_c = st.tabs([t("tab_upload"), t("tab_camera")])
+            raw_bytes = None
+            photo_name = "leaf_photo.jpg"
+
+            with tab_u:
+                uploaded = st.file_uploader("JPG, PNG, or WEBP", type=["jpg", "jpeg", "png", "webp"])
+                if uploaded:
+                    raw_bytes = uploaded.getvalue()
+                    photo_name = uploaded.name
+
+            with tab_c:
+                cam_photo = st.camera_input("Snap a leaf photo")
+                if cam_photo:
+                    raw_bytes = cam_photo.getvalue()
+                    photo_name = f"camera_{datetime.now().strftime('%H%M%S')}.jpg"
+
+            if raw_bytes:
+                img = Image.open(io.BytesIO(raw_bytes))
+                st.image(img, caption=photo_name, use_container_width=True)
                 b1, b2 = st.columns([2, 1])
                 with b1:
-                    check_btn = st.button("✨ Check Leaf Health", type="primary", use_container_width=True)
+                    check_btn = st.button(t("analyze_btn"), type="primary", use_container_width=True)
                 with b2:
-                    if st.button("Clear", type="secondary", use_container_width=True):
+                    if st.button(t("clear_btn"), type="secondary", use_container_width=True):
                         st.session_state.last_result = None
+                        st.session_state.last_image_bytes = None
                         st.session_state.chat = []
                         st.rerun()
 
                 if check_btn:
-                    with st.spinner("Checking your leaf photo and preparing care tips..."):
+                    with st.spinner("Checking leaf photo..."):
                         init_services()
-                        raw = uploaded.getvalue()
-                        res = run_diagnosis_pipeline(raw)
+                        res = run_diagnosis_pipeline(raw_bytes, lang=st.session_state.lang)
                         st.session_state.last_result = res
-                        st.session_state.last_image_bytes = raw
+                        st.session_state.last_image_bytes = raw_bytes
                         st.session_state.chat = []
+                        st.session_state.checklist_done = {}
                         st.session_state.history.insert(0, {
                             "Date & Time": datetime.now().strftime("%Y-%m-%d %H:%M"),
-                            "Photo File": uploaded.name,
+                            "Photo File": photo_name,
                             "Status": "Matched" if res.get("accepted") else "Skipped",
                             "Crop": res.get("prediction", {}).get("plant", "Unsupported"),
                             "Condition": res.get("prediction", {}).get("disease", res.get("detected_object", "Not Recognized")),
                             "Confidence": f"{res.get('confidence', 0) * 100:.1f}%",
                         })
             else:
-                st.info("Drop or pick a leaf photo above to start inspection.")
-            st.caption("🛡️ Non-leaf images and unsupported plants are automatically skipped.")
+                st.info("Upload a photo or use the camera tab above.")
+
+        render_weather_widget()
 
     with col_r:
         with st.container(border=True):
             st.markdown('<div class="step-tag">STEP 02</div>', unsafe_allow_html=True)
-            st.subheader("Health Report & Precautions")
-            st.caption("Crop identification, condition details, and recommended precautions.")
+            st.subheader(t("step2_title"))
+            st.caption(t("step2_sub"))
             res = st.session_state.last_result
             if res is None:
-                st.info("Upload a leaf picture on the left and click Check Leaf Health to view your report.")
+                st.info("Upload or snap a leaf photo on the left and click Check Leaf Health.")
             elif not res.get("accepted"):
                 st.warning(f"**This photo does not match a supported crop leaf**\n\n{res.get('message', '')}")
             else:
                 pred = res["prediction"]
+                sev = res.get("severity", {"label": "Medium Risk", "color": "amber", "summary": ""})
+                sev_cls = f"sev-{sev.get('color', 'amber')}"
                 st.markdown(
                     f"""
                     <div class="result-banner">
                         <div style="font-size:12px; font-weight:800; color:#15803d;">CROP IDENTIFIED</div>
                         <h2 style="margin:2px 0;">{pred['plant']} — {pred['disease']}</h2>
                         <div style="font-weight:700; color:#166534;">Match Confidence: {pred['confidence'] * 100:.1f}%</div>
+                        <span class="sev-pill {sev_cls}">Severity: {sev['label']}</span>
+                        <div style="font-size:13px; color:#4f6c5a; margin-top:6px;">{sev.get('summary', '')}</div>
                     </div>
                     """,
                     unsafe_allow_html=True,
@@ -450,7 +486,6 @@ def render_diagnose():
                         st.progress(min(max(float(p["confidence"]), 0.0), 1.0))
 
                 st.write("---")
-                st.write("**Simple Care, Treatment & Precautions**")
                 advisory_txt = res.get("advisory", {}).get("answer", "")
                 st.markdown(clean_markdown(advisory_txt))
                 sources = res.get("advisory", {}).get("sources", [])
@@ -468,7 +503,7 @@ def render_diagnose():
                 )
                 pdf_filename = f"plantcare_{pred['plant']}_{pred['disease']}".lower().replace(" ", "_") + ".pdf"
                 st.download_button(
-                    label="📄 Download PDF Care Report",
+                    label=t("pdf_btn"),
                     data=pdf_bytes,
                     file_name=pdf_filename,
                     mime="application/pdf",
@@ -479,34 +514,47 @@ def render_diagnose():
     res = st.session_state.last_result
     if res and res.get("accepted"):
         st.write("")
-        with st.container(border=True):
-            st.markdown('<div class="step-tag">STEP 03</div>', unsafe_allow_html=True)
-            st.subheader("Ask Crop Specialist")
-            st.caption("Tap a quick question below or type your own question about caring for this plant.")
-            pred = res["prediction"]
+        c_chk, c_chat = st.columns([1, 1.35], gap="large")
 
-            quick_qs = [
-                "What precautions should I follow?",
-                "Any organic or neem spray options?",
-                "How should I water this crop?",
-                "Give me another prevention tip",
-            ]
-            q_cols = st.columns(4)
-            for idx, q_txt in enumerate(quick_qs):
-                if q_cols[idx].button(q_txt, key=f"qq_{idx}", type="secondary", use_container_width=True):
+        with c_chk:
+            with st.container(border=True):
+                st.markdown('<div class="step-tag">PLANNER</div>', unsafe_allow_html=True)
+                st.subheader(t("checklist_title"))
+                checklist = res.get("checklist", [])
+                done_count = 0
+                for item in checklist:
+                    key = f"chk_{item['id']}"
+                    checked = st.checkbox(f"**{item['day']}:** {item['task']}", value=st.session_state.checklist_done.get(key, False), key=key)
+                    st.session_state.checklist_done[key] = checked
+                    if checked:
+                        done_count += 1
+                if checklist:
+                    st.progress(done_count / len(checklist))
+                    st.caption(f"{done_count} / {len(checklist)} steps completed")
+
+        with c_chat:
+            with st.container(border=True):
+                st.markdown('<div class="step-tag">STEP 03</div>', unsafe_allow_html=True)
+                st.subheader(t("specialist_title"))
+                st.caption(t("specialist_sub"))
+                pred = res["prediction"]
+
+                q_cols = st.columns(2)
+                for idx, q_txt in enumerate(t("quick_qs")):
+                    if q_cols[idx % 2].button(q_txt, key=f"qq_{idx}", type="secondary", use_container_width=True):
+                        with st.spinner("Preparing answer..."):
+                            ask_specialist(pred, q_txt)
+                        st.rerun()
+
+                for msg in st.session_state.chat:
+                    with st.chat_message("user" if msg["role"] == "user" else "assistant"):
+                        st.markdown(clean_markdown(msg["text"]))
+
+                custom_q = st.chat_input("Ask anything else...")
+                if custom_q:
                     with st.spinner("Preparing answer..."):
-                        ask_specialist(pred, q_txt)
+                        ask_specialist(pred, custom_q)
                     st.rerun()
-
-            for msg in st.session_state.chat:
-                with st.chat_message("user" if msg["role"] == "user" else "assistant"):
-                    st.markdown(clean_markdown(msg["text"]))
-
-            custom_q = st.chat_input("Ask anything else, e.g. How to stop this from spreading?")
-            if custom_q:
-                with st.spinner("Preparing answer..."):
-                    ask_specialist(pred, custom_q)
-                st.rerun()
 
 
 def render_library():
@@ -614,7 +662,7 @@ def render_history():
                 writer.writeheader()
                 writer.writerows(hist)
                 st.download_button(
-                    "📥 Export CSV",
+                    t("csv_btn"),
                     data=buf.getvalue().encode("utf-8"),
                     file_name="plantcare_scan_history.csv",
                     mime="text/csv",

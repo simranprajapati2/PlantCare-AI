@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { BookOpen, History, Home, Leaf, LogOut, Sparkles, User } from "lucide-react";
+import { BookOpen, Globe, History, Home, Leaf, LogOut, Sparkles, User } from "lucide-react";
 
 import LoginPage from "./pages/LoginPage.jsx";
 import HomePage from "./pages/HomePage.jsx";
@@ -19,6 +19,7 @@ export default function App() {
     }
   });
 
+  const [lang, setLang] = useState(() => localStorage.getItem("plantcare_lang") || "en");
   const [page, setPage] = useState("home");
   const [health, setHealth] = useState(null);
   const [history, setHistory] = useState(() => {
@@ -36,6 +37,12 @@ export default function App() {
       .then((d) => setHealth(d))
       .catch(() => {});
   }, [user]);
+
+  const toggleLang = () => {
+    const next = lang === "en" ? "hi" : "en";
+    setLang(next);
+    localStorage.setItem("plantcare_lang", next);
+  };
 
   const handleLogin = (loggedInUser) => {
     setUser(loggedInUser);
@@ -63,11 +70,12 @@ export default function App() {
     return <LoginPage apiBase={API} onLoginSuccess={handleLogin} />;
   }
 
+  const isHi = lang === "hi";
   const navItems = [
-    { id: "home", label: "Dashboard", icon: <Home size={16} /> },
-    { id: "diagnose", label: "Leaf Diagnosis", icon: <Sparkles size={16} /> },
-    { id: "library", label: "Crop Encyclopedia", icon: <BookOpen size={16} /> },
-    { id: "history", label: "Scan History", icon: <History size={16} /> },
+    { id: "home", label: isHi ? "डैशबोर्ड" : "Dashboard", icon: <Home size={16} /> },
+    { id: "diagnose", label: isHi ? "पत्ती जांच" : "Leaf Diagnosis", icon: <Sparkles size={16} /> },
+    { id: "library", label: isHi ? "फसल गाइड" : "Crop Encyclopedia", icon: <BookOpen size={16} /> },
+    { id: "history", label: isHi ? "जांच इतिहास" : "Scan History", icon: <History size={16} /> },
   ];
 
   return (
@@ -91,20 +99,23 @@ export default function App() {
         </nav>
 
         <div className="top-right">
+          <button className="secondary" style={{ padding: "6px 11px", fontSize: "0.82rem" }} type="button" onClick={toggleLang}>
+            <Globe size={14} /> {isHi ? "EN" : "हिंदी"}
+          </button>
           <span className="user-badge">
             <User size={15} /> {user.name}
           </span>
           <button className="logout-btn" type="button" onClick={handleLogout}>
-            <LogOut size={15} /> Logout
+            <LogOut size={15} /> {isHi ? "लॉगआउट" : "Logout"}
           </button>
         </div>
       </header>
 
       <main>
         {page === "home" && (
-          <HomePage user={user} health={health} historyCount={history.length} onNavigate={setPage} />
+          <HomePage apiBase={API} lang={lang} user={user} health={health} historyCount={history.length} onNavigate={setPage} />
         )}
-        {page === "diagnose" && <DiagnosePage apiBase={API} user={user} onSaveHistory={addHistory} />}
+        {page === "diagnose" && <DiagnosePage apiBase={API} lang={lang} user={user} onSaveHistory={addHistory} />}
         {page === "library" && <LibraryPage apiBase={API} />}
         {page === "history" && <HistoryPage history={history} onClear={clearHistory} />}
       </main>

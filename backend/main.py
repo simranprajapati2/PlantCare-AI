@@ -13,6 +13,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel
 
 from backend.auth import authenticate_user, register_user
+from backend.care_features import fetch_weather_risk
 from backend.ml.inference import SUPPORTED_CLASSES, format_label, get_supported_plants, load_model
 from backend.rag.ingest import KB, LOCAL_QDRANT_DIR, ingest_knowledge
 from backend.rag.workflow import answer_followup, get_vectorstore, run_diagnosis_pipeline
@@ -101,7 +102,7 @@ def list_plants():
 
 
 @app.post("/api/predict")
-async def predict(file: UploadFile = File(...)):
+async def predict(file: UploadFile = File(...), lang: str = Form("en")):
     if not file.filename or not file.content_type or not file.content_type.startswith("image/"):
         raise HTTPException(400, "Please select a leaf image file.")
     raw = await file.read()
@@ -110,7 +111,7 @@ async def predict(file: UploadFile = File(...)):
     if len(raw) > 8 * 1024 * 1024:
         raise HTTPException(413, "Image must be smaller than 8 MB.")
     try:
-        return run_diagnosis_pipeline(raw)
+        return run_diagnosis_pipeline(raw, lang=lang)
     except ValueError as e:
         raise HTTPException(400, str(e)) from e
     except RuntimeError as e:
@@ -126,6 +127,7 @@ class ChatRequest(BaseModel):
     confidence: float | None = None
     class_name: str = ""
     history: list[dict[str, str]] = []
+    lang: str = "en"
 
 
 @app.post("/api/ask")
@@ -138,11 +140,22 @@ def chat(req: ChatRequest):
             question=req.question,
             class_name=req.class_name,
             history=req.history,
+            lang=req.lang,
         )
     except RuntimeError as e:
         raise HTTPException(503, str(e)) from e
     except Exception as e:
         raise HTTPException(500, f"Advisory error: {e}") from e
+
+
+@app.get("/api/weather")
+def weather_risk(city: str = "", lang: str = "en"):
+    try:
+        return fetch_weather_risk(city=city, lang=lang)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    except Exception as e:
+        raise HTTPException(503, f"Weather service unavailable: {e}") from e
 
 
 @app.get("/api/search-kb")
