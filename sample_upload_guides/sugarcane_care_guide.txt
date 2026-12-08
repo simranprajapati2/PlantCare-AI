@@ -1,0 +1,21 @@
+Sugarcane Leaf & Crop Care Guide
+
+Class: Sugarcane___Red_rot
+Plant: Sugarcane
+Condition: Red Rot (Colletotrichum falcatum)
+Symptoms: Yellowing and drying of upper third or fourth leaves, followed by reddish patches inside split stalks with a sour smell.
+Treatment: Uproot and burn infected clumps immediately to protect healthy rows. Do not use canes from affected fields as seed setts.
+Precautions:
+- Always plant healthy, certified disease-free seed setts from a clean nursery.
+- Treat seed setts in hot water or approved bio-agent dip before planting.
+- Provide proper field drainage and avoid waterlogging.
+- Rotate sugarcane with rice or legume crops for 2 years in heavily affected fields.
+
+Class: Sugarcane___Rust
+Plant: Sugarcane
+Condition: Common Sugarcane Rust
+Symptoms: Small yellow flecks on leaves turning into orange-brown powdery pustules on leaf undersides.
+Treatment: Use rust-resistant sugarcane varieties and consult local extension officers if severe infection occurs early.
+Precautions:
+- Avoid excessive nitrogen fertilizer that makes leaves overly soft.
+- Keep fields weed-free to improve airflow between rows.

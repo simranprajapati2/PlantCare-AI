@@ -1,0 +1,1 @@
+Add trusted disease notes as .md or .txt files here. Include disease name, host plant, symptoms, causes, management, prevention, and references. Then run `python -m backend.rag.ingest` to index them in Qdrant Cloud. Do not treat generated AI advice as pesticide-label instructions.

@@ -1,0 +1,26 @@
+{
+  "sources": [
+    {
+      "repo_id": "cqin/unified_plant_disease",
+      "config": null,
+      "image_column": "image",
+      "plant_column": "plant",
+      "disease_column": "state",
+      "splits": ["train"],
+      "enabled": true,
+      "streaming": true,
+      "max_per_class": 60,
+      "max_total_images": 10000,
+      "note": "HF viewer reports 42 plant values and 92 disease/state values. Stream only a capped sample; check license/provenance and class counts before academic use."
+    },
+    {
+      "repo_id": "mohanty/PlantVillage",
+      "config": "color",
+      "image_column": "image",
+      "label_column": "label",
+      "splits": ["train", "test"],
+      "enabled": false,
+      "note": "Optional supplemental dataset. It has 14 crops; check duplicates and label mapping before enabling."
+    }
+  ]
+}

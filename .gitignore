@@ -1,0 +1,10 @@
+.env
+.venv/
+__pycache__/
+*.py[cod]
+data/
+qdrant_db/
+backend/models/*.pth
+backend/models/*.json
+node_modules/
+dist/
