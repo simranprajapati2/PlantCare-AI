@@ -87,16 +87,50 @@ def inject_css():
         """
         <style>
         #MainMenu, footer { visibility: hidden; }
+        [data-testid="stHeaderActionElements"], a.header-anchor { display: none !important; }
         [data-testid="stHeader"] {
             background: rgba(243, 247, 244, 0.85) !important;
             backdrop-filter: blur(6px);
         }
         .block-container, [data-testid="stMainBlockContainer"] {
             max-width: 1240px !important;
-            padding-top: 4.5rem !important;
+            padding-top: 4.2rem !important;
             padding-bottom: 2.5rem !important;
         }
         .stApp { background: #f3f7f4; color: #102619; }
+
+        /* Landing Navbar & Hero matching React localhost UI */
+        .st-key-landing_nav {
+            background: #ffffff;
+            border: 1px solid #d5e5da;
+            border-radius: 16px;
+            padding: 10px 20px;
+            margin-bottom: 18px;
+            box-shadow: 0 4px 16px rgba(13, 59, 34, 0.05);
+        }
+        .st-key-hero_box {
+            background: linear-gradient(120deg, #072916 0%, #0f4d2b 55%, #1a6e3e 100%);
+            border-radius: 24px;
+            padding: 46px 42px;
+            margin-bottom: 26px;
+            box-shadow: 0 18px 40px rgba(7, 41, 22, 0.16);
+        }
+        .st-key-hero_box p, .st-key-hero_box h1 { color: #ffffff !important; }
+        .st-key-hero_box button[kind="primary"] {
+            background: #22c55e !important;
+            color: #052e16 !important;
+            font-weight: 800 !important;
+        }
+        .st-key-hero_box button[kind="secondary"] {
+            background: rgba(255, 255, 255, 0.14) !important;
+            color: #ffffff !important;
+            border: 1px solid rgba(255, 255, 255, 0.32) !important;
+        }
+        .feat-icon-badge {
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 42px; height: 42px; border-radius: 12px;
+            background: #dcfce7; color: #15803d; font-size: 20px; margin-bottom: 10px;
+        }
 
         /* Deep Forest Green Sidebar matching mockup */
         [data-testid="stSidebar"] {
@@ -193,62 +227,120 @@ def init_session():
 
 def render_landing():
     is_hi = st.session_state.lang == "hi"
-    c1, c2, c3 = st.columns([3.2, 0.9, 0.9], vertical_alignment="center")
-    with c1:
-        st.markdown("<h3 style='margin:0; padding:4px 0; color:#0d3b22;'>🌿 PlantCare AI</h3>", unsafe_allow_html=True)
-    with c2:
-        if st.button("🌐 हिंदी" if not is_hi else "🌐 EN", use_container_width=True):
-            st.session_state.lang = "hi" if not is_hi else "en"
-            st.rerun()
-    with c3:
-        if st.button("Login" if not is_hi else "लॉगिन", type="primary", use_container_width=True):
-            st.session_state.show_auth = True
-            st.rerun()
+
+    with st.container(key="landing_nav"):
+        c1, c_links, c2, c3 = st.columns([1.8, 2.2, 0.75, 0.85], vertical_alignment="center")
+        with c1:
+            st.markdown(
+                "<div style='display:flex;align-items:center;gap:8px;font-weight:800;font-size:21px;color:#0d3b22;'>"
+                "<span style='background:#dcfce7;padding:5px 8px;border-radius:10px;font-size:16px;'>🌿</span>"
+                "PlantCare <span style='color:#16a34a;'>AI</span></div>",
+                unsafe_allow_html=True,
+            )
+        with c_links:
+            nav_items = ("होम", "सुविधाएं", "जानकारी", "संपर्क") if is_hi else ("Home", "Features", "About", "Contact")
+            st.markdown(
+                f"<div style='display:flex;justify-content:center;gap:24px;font-size:14px;font-weight:600;color:#35503f;'>"
+                f"<a href='#home-top' style='text-decoration:none;color:#35503f;'>{nav_items[0]}</a>"
+                f"<a href='#features-sec' style='text-decoration:none;color:#35503f;'>{nav_items[1]}</a>"
+                f"<a href='#about-sec' style='text-decoration:none;color:#35503f;'>{nav_items[2]}</a>"
+                f"<a href='#about-sec' style='text-decoration:none;color:#35503f;'>{nav_items[3]}</a>"
+                f"</div>",
+                unsafe_allow_html=True,
+            )
+        with c2:
+            if st.button("🌐 हिंदी" if not is_hi else "🌐 EN", use_container_width=True):
+                st.session_state.lang = "hi" if not is_hi else "en"
+                st.rerun()
+        with c3:
+            if st.button("Login" if not is_hi else "लॉगिन", type="primary", use_container_width=True):
+                st.session_state.show_auth = True
+                st.rerun()
+
+    st.markdown('<div id="home-top"></div>', unsafe_allow_html=True)
+    with st.container(key="hero_box"):
+        st.markdown(
+            f"""
+            <h1 style="color:white; margin:0 0 14px; font-size:2.75rem; line-height:1.15; font-weight:800;">
+                {"स्मार्ट तकनीक से अपनी फसलों की सुरक्षा करें" if is_hi else "Protect Your Crops with<br/>Smart Insights"}
+            </h1>
+            <p style="color:#dcfce7; font-size:17px; max-width:650px; margin:0 0 24px; line-height:1.6;">
+                {"पत्ती की फोटो से रोग पहचानें, लक्षण समझें, अपने खेत ट्रैक करें और सही देखभाल पाएं।" if is_hi else "Detect leaf diseases early, understand symptoms, track your farm plots, and get clear crop care recommendations."}
+            </p>
+            """,
+            unsafe_allow_html=True,
+        )
+        b1, b2, _ = st.columns([1.25, 1.55, 2.8])
+        with b1:
+            if st.button("Get Started →" if not is_hi else "शुरू करें →", type="primary", use_container_width=True):
+                st.session_state.show_auth = True
+                st.rerun()
+        with b2:
+            if st.button("Demo Farmer Access" if not is_hi else "डेमो किसान लॉगिन", type="secondary", use_container_width=True):
+                st.session_state.user = {"name": "Demo Farmer", "email": "farmer@plantcare.ai"}
+                st.rerun()
 
     st.markdown(
         f"""
-        <div class="hero-dark" style="margin-top: 10px;">
-            <h1 style="color:white; margin:0 0 12px;">
-                {"स्मार्ट तकनीक से अपनी फसलों की सुरक्षा करें" if is_hi else "Protect Your Crops with Smart Insights"}
-            </h1>
-            <p style="color:#dcfce7; font-size:16px; max-width:650px; margin:0;">
-                {"पत्ती की फोटो से रोग पहचानें, लक्षण समझें, अपने खेत ट्रैक करें और सही देखभाल पाएं।" if is_hi else "Detect leaf diseases early, understand symptoms, manage your farm plots, and get practical crop care recommendations."}
-            </p>
+        <div id="features-sec" style="text-align:center; margin:10px 0 20px;">
+            <div style="font-size:12px; font-weight:800; letter-spacing:1.2px; color:#15803d;">
+                {"मुख्य सुविधाएं" if is_hi else "PLATFORM FEATURES"}
+            </div>
+            <h2 style="margin:4px 0 0; color:#0d3b22; font-size:1.75rem; font-weight:800;">
+                {"खेती और फसल सुरक्षा के लिए सब कुछ एक जगह" if is_hi else "Everything You Need for Healthier Crops"}
+            </h2>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
-    b1, b2, _ = st.columns([1.3, 1.5, 2.4])
-    with b1:
-        if st.button("Get Started →" if not is_hi else "शुरू करें →", type="primary", use_container_width=True):
-            st.session_state.show_auth = True
-            st.rerun()
-    with b2:
-        if st.button("Demo Farmer Access" if not is_hi else "डेमो किसान लॉगिन", use_container_width=True):
-            st.session_state.user = {"name": "Demo Farmer", "email": "farmer@plantcare.ai"}
-            st.rerun()
-
-    st.write("")
     cols = st.columns(4)
     cards = (
         [
-            ("🌿 प्रारंभिक रोग पहचान", "फोटो या लाइव कैमरे से 60+ पत्ती रोगों की तुरंत जांच करें।"),
-            ("✨ स्मार्ट उपचार सलाह", "सरल सावधानियां, जैविक उपाय और 7-दिन की देखभाल सूची।"),
-            ("📊 फसल स्वास्थ्य विश्लेषण", "खेतों, मौसम रोग-जोखिम अलर्ट और जांच इतिहास ट्रैक करें।"),
-            ("🌱 टिकाऊ खेती", "प्रिंटेबल PDF देखभाल रिपोर्ट और CSV लॉग डाउनलोड करें।"),
+            ("🌿", "शीघ्र रोग पहचान", "फोटो या लाइव कैमरे से 19+ फसलों की पत्ती की तुरंत जांच।"),
+            ("✨", "स्मार्ट उपचार सलाह", "फसल विशेषज्ञ चैट और 7-दिन की देखभाल चेकलिस्ट।"),
+            ("📈", "फसल स्वास्थ्य विश्लेषण", "अपने खेत के प्लॉट, मौसम जोखिम और इतिहास ट्रैक करें।"),
+            ("🌱", "टिकाऊ खेती", "सुरक्षित जैविक उपाय और PDF देखभाल रिपोर्ट डाउनलोड करें।"),
         ]
         if is_hi
         else [
-            ("🌿 Early Disease Detection", "Check 60+ leaf conditions from photo or live camera."),
-            ("✨ Smart Treatment Advice", "Clear precautions, organic steps & 7-day care checklist."),
-            ("📊 Crop Health Analytics", "Track farm plots, weather risk alerts & scan history."),
-            ("🌱 Sustainable Farming", "Download printable PDF care reports & export CSV logs."),
+            ("🌿", "Early Disease Detection", "Identify leaf conditions quickly from uploaded photos or live camera."),
+            ("✨", "Smart Treatment Advice", "Clear precautions, organic steps, and 7-day action reminders."),
+            ("📈", "Crop Health Analytics", "Monitor farm plots, weather fungal risk, and scan trends."),
+            ("🌱", "Sustainable Farming", "Promote balanced crop care and export printable PDF reports."),
         ]
     )
-    for col, (title, desc) in zip(cols, cards):
+    for col, (ico, title, desc) in zip(cols, cards):
         with col:
-            st.markdown(f'<div class="card-box"><h4>{title}</h4><p style="color:#4f6c5a;font-size:14px;">{desc}</p></div>', unsafe_allow_html=True)
+            st.markdown(
+                f'<div class="card-box" style="min-height:190px;">'
+                f'<div class="feat-icon-badge">{ico}</div>'
+                f'<h4 style="margin:0 0 8px;color:#0d3b22;">{title}</h4>'
+                f'<p style="color:#4f6c5a;font-size:14px;margin:0;line-height:1.5;">{desc}</p>'
+                f'</div>',
+                unsafe_allow_html=True,
+            )
+
+    st.markdown('<div id="about-sec" style="height:10px;"></div>', unsafe_allow_html=True)
+    ab1, ab2 = st.columns(2, gap="large")
+    with ab1:
+        st.markdown(
+            f'<div class="card-box">'
+            f'<h4 style="margin:0 0 8px;color:#0d3b22;">🛡️ {"PlantCare AI के बारे में" if is_hi else "About PlantCare AI"}</h4>'
+            f'<p style="color:#4f6c5a;font-size:14px;margin:0;line-height:1.6;">'
+            f'{"PlantCare AI किसानों और बागवानों के लिए बनाया गया एक सरल प्लेटफॉर्म है, जो पत्ती की फोटो देखकर रोग की पहचान करता है और सुरक्षित देखभाल सुझाता है।" if is_hi else "PlantCare AI helps growers and gardeners catch leaf problems early, check weather-driven fungal risks, and organize crop care across fields."}'
+            f'</p></div>',
+            unsafe_allow_html=True,
+        )
+    with ab2:
+        st.markdown(
+            f'<div class="card-box">'
+            f'<h4 style="margin:0 0 8px;color:#0d3b22;">📩 {"संपर्क और सहायता" if is_hi else "Contact & Field Support"}</h4>'
+            f'<p style="color:#4f6c5a;font-size:14px;margin:0;line-height:1.6;">'
+            f'{"सहायता ईमेल: support@plantcare.ai • तुरंत उपयोग के लिए Login या Demo Farmer चुनें।" if is_hi else "Support Email: support@plantcare.ai • Click Login to sign in with your account or try Demo Farmer Access."}'
+            f'</p></div>',
+            unsafe_allow_html=True,
+        )
 
 
 def render_login():
