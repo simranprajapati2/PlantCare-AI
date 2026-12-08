@@ -87,7 +87,15 @@ def inject_css():
         """
         <style>
         #MainMenu, footer { visibility: hidden; }
-        .block-container { max-width: 1240px !important; padding-top: 1.2rem !important; }
+        [data-testid="stHeader"] {
+            background: rgba(243, 247, 244, 0.85) !important;
+            backdrop-filter: blur(6px);
+        }
+        .block-container {
+            max-width: 1240px !important;
+            padding-top: 3.6rem !important;
+            padding-bottom: 2.5rem !important;
+        }
         .stApp { background: #f3f7f4; color: #102619; }
 
         /* Deep Forest Green Sidebar matching mockup */
@@ -125,7 +133,9 @@ def inject_css():
             border: 1px solid #b5dfc3; border-radius: 18px; padding: 24px 28px; margin-bottom: 18px;
         }
         .card-box {
-            background: #ffffff; border: 1px solid #d5e5da; border-radius: 16px; padding: 18px; margin-bottom: 12px;
+            background: #ffffff; border: 1px solid #d5e5da; border-radius: 16px;
+            padding: 18px; margin-bottom: 12px; min-height: 150px;
+            box-shadow: 0 4px 12px rgba(13, 59, 34, 0.04);
         }
         .farm-banner {
             background: linear-gradient(135deg, #166534 0%, #22c55e 100%);
@@ -182,26 +192,26 @@ def init_session():
 
 
 def render_landing():
-    c1, c2, c3 = st.columns([3, 0.8, 0.9])
+    is_hi = st.session_state.lang == "hi"
+    c1, c2, c3 = st.columns([3.2, 0.9, 0.9], vertical_alignment="center")
     with c1:
-        st.markdown("### 🌿 PlantCare AI")
+        st.markdown("<h3 style='margin:0; padding:4px 0; color:#0d3b22;'>🌿 PlantCare AI</h3>", unsafe_allow_html=True)
     with c2:
-        if st.button("🌐 हिंदी" if st.session_state.lang == "en" else "🌐 EN", use_container_width=True):
-            st.session_state.lang = "hi" if st.session_state.lang == "en" else "en"
+        if st.button("🌐 हिंदी" if not is_hi else "🌐 EN", use_container_width=True):
+            st.session_state.lang = "hi" if not is_hi else "en"
             st.rerun()
     with c3:
-        if st.button("Login", type="primary", use_container_width=True):
+        if st.button("Login" if not is_hi else "लॉगिन", type="primary", use_container_width=True):
             st.session_state.show_auth = True
             st.rerun()
 
-    is_hi = st.session_state.lang == "hi"
     st.markdown(
         f"""
-        <div class="hero-dark">
+        <div class="hero-dark" style="margin-top: 10px;">
             <h1 style="color:white; margin:0 0 12px;">
                 {"स्मार्ट तकनीक से अपनी फसलों की सुरक्षा करें" if is_hi else "Protect Your Crops with Smart Insights"}
             </h1>
-            <p style="color:#dcfce7; font-size:16px; max-width:620px;">
+            <p style="color:#dcfce7; font-size:16px; max-width:650px; margin:0;">
                 {"पत्ती की फोटो से रोग पहचानें, लक्षण समझें, अपने खेत ट्रैक करें और सही देखभाल पाएं।" if is_hi else "Detect leaf diseases early, understand symptoms, manage your farm plots, and get practical crop care recommendations."}
             </p>
         </div>
@@ -209,10 +219,14 @@ def render_landing():
         unsafe_allow_html=True,
     )
 
-    b1, b2, _ = st.columns([1.2, 1.4, 2.5])
+    b1, b2, _ = st.columns([1.3, 1.5, 2.4])
     with b1:
         if st.button("Get Started →" if not is_hi else "शुरू करें →", type="primary", use_container_width=True):
             st.session_state.show_auth = True
+            st.rerun()
+    with b2:
+        if st.button("Demo Farmer Access" if not is_hi else "डेमो किसान लॉगिन", use_container_width=True):
+            st.session_state.user = {"name": "Demo Farmer", "email": "farmer@plantcare.ai"}
             st.rerun()
 
     st.write("")
