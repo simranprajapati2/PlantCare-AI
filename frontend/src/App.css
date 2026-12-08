@@ -47,9 +47,34 @@ body {
   z-index: 30;
 }
 
-.landing-links { display: flex; align-items: center; gap: 24px; font-weight: 600; font-size: 0.94rem; color: var(--muted); }
-.landing-links a { color: inherit; text-decoration: none; cursor: pointer; }
-.landing-links a:hover { color: var(--primary); }
+.landing-links { display: flex; align-items: center; gap: 22px; font-weight: 600; font-size: 0.94rem; color: var(--muted); }
+.landing-links a, .link-btn { color: inherit; text-decoration: none; cursor: pointer; background: none; border: none; font: inherit; font-weight: 600; }
+.landing-links a:hover, .link-btn:hover { color: var(--primary); }
+
+.landing-features-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  align-items: stretch;
+}
+.landing-feature-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 22px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.landing-feature-card h3 { font-size: 1.05rem; margin: 0; }
+.landing-feature-card p { font-size: 0.9rem; color: var(--muted); margin: 0; }
+@media (max-width: 960px) {
+  .landing-features-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 600px) {
+  .landing-features-grid { grid-template-columns: 1fr; }
+}
 
 .landing-hero {
   max-width: 1200px;

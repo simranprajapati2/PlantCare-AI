@@ -7,15 +7,24 @@ const SAMPLE_TOPICS = {
     "Why are my tomato leaves turning yellow?",
     "What precautions prevent fungal leaf blight?",
     "Give me organic neem spray tips",
-    "How should I water crops during humid weather?",
+    "Give me a short care plan",
   ],
   hi: [
     "टमाटर की पत्तियां पीली क्यों पड़ रही हैं?",
     "फंगल ब्लाइट रोकने के लिए क्या सावधानियां रखें?",
     "जैविक नीम तेल स्प्रे का सही तरीका बताएं",
-    "बारिश और नमी के मौसम में सिंचाई कैसे करें?",
+    "एक संक्षिप्त देखभाल योजना बताएं",
   ],
 };
+
+function formatApiError(detail) {
+  if (!detail) return "Unable to fetch answer.";
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    return detail.map((item) => item?.msg || JSON.stringify(item)).join("; ");
+  }
+  return JSON.stringify(detail);
+}
 
 export default function CropAssistantPage({ apiBase, lang }) {
   const isHi = lang === "hi";
@@ -47,18 +56,22 @@ export default function CropAssistantPage({ apiBase, lang }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          plant: selectedPlant,
-          disease: condition,
+          plant: selectedPlant || "General Crops",
+          disease: condition || "Crop Care",
           question: q,
-          history: prev,
+          history: prev.map((m) => ({ role: String(m.role), text: String(m.text || "") })),
           lang,
         }),
       });
       const d = await r.json();
-      if (!r.ok) throw new Error(d.detail || "Unable to fetch answer.");
-      setChat((c) => [...c, { role: "assistant", text: d.answer, sources: d.sources }]);
+      if (!r.ok) throw new Error(formatApiError(d.detail));
+      const answerText = typeof d.answer === "string" ? d.answer : JSON.stringify(d.answer);
+      setChat((c) => [...c, { role: "assistant", text: answerText, sources: d.sources }]);
     } catch (err) {
-      setChat((c) => [...c, { role: "assistant", text: err.message || "Assistant temporarily unavailable." }]);
+      setChat((c) => [
+        ...c,
+        { role: "assistant", text: err?.message || "Assistant temporarily unavailable. Please restart the backend server." },
+      ]);
     } finally {
       setBusy(false);
     }

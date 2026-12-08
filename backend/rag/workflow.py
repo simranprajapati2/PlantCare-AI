@@ -28,7 +28,7 @@ class PlantCareState(TypedDict, total=False):
     lang: str
     ml_result: dict[str, Any]
     question: str
-    history: list[dict[str, str]]
+    history: list[dict[str, Any]]
     retrieved_chunks: list[dict[str, str]]
     advisory_answer: str
     sources: list[str]
@@ -72,7 +72,11 @@ def retrieve_qdrant_node(state: PlantCareState) -> PlantCareState:
     question = state.get("question", "").strip()
 
     vs = get_vectorstore()
-    query = f"{plant} {disease} {question}".strip() if question else f"{plant} {disease} symptoms details treatment precautions"
+    query = (
+        f"{plant} {disease} {question}".strip()
+        if question
+        else f"{plant} {disease} symptoms details treatment precautions"
+    )
     norm_cls = re.sub(r"[^a-z0-9]+", "_", class_name.lower()).strip("_")
 
     docs = []
@@ -108,16 +112,32 @@ def _extract_field(body: str, field_name: str) -> str:
     return ""
 
 
+def _pick_non_repeating(candidates: list[str], prev_msgs: list[str]) -> str:
+    for cand in candidates:
+        if cand not in prev_msgs:
+            return cand
+    return candidates[len(prev_msgs) % len(candidates)]
+
+
+def _has_keyword(q: str, words: tuple[str, ...]) -> bool:
+    for w in words:
+        if re.search(rf"(?<!\w){re.escape(w)}(?!\w)", q) or (len(w) >= 5 and w in q):
+            return True
+    return False
+
+
 def _format_offline_fallback(
     plant: str,
     disease: str,
     chunks: list[dict[str, str]],
     question: str = "",
-    history: list[dict[str, str]] | None = None,
+    history: list[dict[str, Any]] | None = None,
     lang: str = "en",
 ) -> str:
     history = history or []
-    prev_assistant_msgs = [m.get("text", "") for m in history if m.get("role") == "assistant"]
+    prev_assistant_msgs = [
+        str(m.get("text", "")) for m in history if isinstance(m, dict) and m.get("role") == "assistant"
+    ]
     is_hi = lang == "hi"
 
     cleaned_blocks = []
@@ -126,11 +146,12 @@ def _format_offline_fallback(
         cleaned_blocks.append("\n".join(lines).strip())
     body = "\n\n".join(b for b in cleaned_blocks if b)
 
+    symptoms_txt = _extract_field(body, "Symptoms")
+    treatment_txt = _extract_field(body, "Treatment")
+    precaution_txt = _extract_field(body, "Precautions")
+
     if not question.strip():
         if is_hi:
-            symptoms_txt = _extract_field(body, "Symptoms")
-            treatment_txt = _extract_field(body, "Treatment")
-            precaution_txt = _extract_field(body, "Precautions")
             return (
                 f"### {plant} — {disease} (देखभाल गाइड)\n\n"
                 f"**प्रमुख लक्षण:**\n{symptoms_txt or '- पत्तियों पर धब्बे, पीलापन या मुरझाने के लक्षण देखें।'}\n\n"
@@ -142,16 +163,87 @@ def _format_offline_fallback(
         return f"### {plant} — {disease}\n\n{body}"
 
     q = question.lower().strip()
-    symptoms_txt = _extract_field(body, "Symptoms")
-    treatment_txt = _extract_field(body, "Treatment")
-    precaution_txt = _extract_field(body, "Precautions")
 
-    if any(w in q for w in ("symptom", "sign", "look", "spot", "leaf", "लक्षण")):
+    if _has_keyword(q, ("yellow", "chlorosis", "turning yellow", "peela", "pila", "पीली")):
+        if is_hi:
+            return (
+                f"### {plant}: पत्तियां पीली पड़ने के मुख्य कारण\n\n"
+                "- **पोषक तत्वों की कमी:** विशेषकर नाइट्रोजन (N) या मैग्नीशियम की कमी से पुरानी पत्तियां पीली पड़ती हैं।\n"
+                "- **अधिक पानी या खराब जल निकासी:** जड़ों में पानी भरने से पत्तियां पीली होकर मुरझा सकती हैं।\n"
+                "- **शुरुआती रोग या रस चूसक कीट:** निचली पत्तियों पर धब्बे या सफेद मक्खी/माइट्स की जांच करें।\n\n"
+                "**तुरंत उपाय:**\n"
+                "- मिट्टी की नमी जांचें और केवल जरूरत होने पर सुबह पानी दें।\n"
+                "- संतुलित जैविक खाद या कम्पोस्ट दें और संक्रमित निचली पत्तियां हटा दें।"
+            )
+        return (
+            f"### Why {plant} Leaves Turn Yellow\n\n"
+            "- **Nutrient Deficiency:** Nitrogen or magnesium deficiency often turns older lower leaves yellow.\n"
+            "- **Overwatering / Poor Drainage:** Soggy roots block nutrient uptake and cause uniform yellowing.\n"
+            "- **Early Fungal / Viral Stress:** Check leaf undersides for spots, whiteflies, or spider mites.\n\n"
+            "**Recommended Immediate Steps:**\n"
+            "- Check topsoil moisture before watering and ensure good drainage.\n"
+            "- Remove heavily yellowed lower leaves and apply balanced compost or NPK nutrition."
+        )
+
+    if _has_keyword(q, ("plan", "short", "shoert", "schedule", "routine", "योजना")):
+        if is_hi:
+            return (
+                f"### {plant} ({disease}) — संक्षिप्त देखभाल योजना\n\n"
+                "- **दिन 1:** पीली या रोगग्रस्त पत्तियों को सावधानी से काटकर नष्ट करें।\n"
+                "- **दिन 2:** सुबह जड़ों में पानी दें; शाम को पत्तियों को गीला न करें।\n"
+                "- **दिन 4:** हल्के मौसम में जैविक नीम तेल या सुरक्षित फंगीसाइड का छिड़काव करें।\n"
+                "- **दिन 7:** नई पत्तियों की दोबारा जांच करें।"
+            )
+        return (
+            f"### Short Care Plan for {plant} ({disease})\n\n"
+            "- **Day 1:** Prune and dispose of heavily spotted or yellowing leaves.\n"
+            "- **Day 2:** Water only at the root zone in the morning; avoid wet foliage overnight.\n"
+            "- **Day 4:** Apply an organic neem spray or extension-approved protectant if symptoms persist.\n"
+            "- **Day 7:** Inspect fresh upper leaves and re-scan if new spots appear."
+        )
+
+    if _has_keyword(q, ("process", "care", "step", "how", "sumthing", "something", "kya", "kaise", "paani", "batao")):
+        if is_hi:
+            care_hi = [
+                (
+                    f"### {plant} की देखभाल प्रक्रिया (चरण-दर-चरण)\n\n"
+                    "- **1. दैनिक जांच:** सुबह ऊपरी और निचली पत्तियों पर धब्बे या कीट देखें।\n"
+                    "- **2. सही सिंचाई:** केवल सुबह जड़ों के पास पानी दें; रात में पत्तियां गीली न छोड़ें।\n"
+                    "- **3. छंटाई और सफाई:** सूखी या पीली पत्तियां हटाएं और खेत/गमले से खरपतवार साफ रखें।\n"
+                    "- **4. जैविक सुरक्षा:** हर 10–14 दिन में नीम तेल या कम्पोस्ट टी का हल्का छिड़काव करें।"
+                ),
+                (
+                    f"### {plant} के लिए अतिरिक्त मिट्टी और पोषण सलाह\n\n"
+                    "- **हवा और धूप:** पौधों के बीच पर्याप्त दूरी रखें ताकि सुबह की ओस जल्दी सूखे।\n"
+                    "- **मल्चिंग:** जड़ों के पास सूखी घास/पुआल की परत बिछाएं ताकि मिट्टी के छींटे पत्तों पर न पड़ें।\n"
+                    "- **संतुलित खाद:** अधिक यूरिया से बचें; वर्मीकम्पोस्ट और पोटाश का संतुलन बनाए रखें।"
+                ),
+            ]
+            return _pick_non_repeating(care_hi, prev_assistant_msgs)
+
+        care_en = [
+            (
+                f"### Step-by-Step Care Process for {plant}\n\n"
+                "- **1. Daily Check:** Inspect both upper and lower leaf surfaces for early spots or pests.\n"
+                "- **2. Smart Watering:** Water at the soil base in the morning; avoid wet leaves at night.\n"
+                "- **3. Prune & Clean:** Remove yellowed or damaged lower leaves and keep soil weed-free.\n"
+                "- **4. Safe Protection:** Use neem oil or organic compost tea preventively every 10–14 days."
+            ),
+            (
+                f"### Additional Crop Care & Soil Tips ({plant})\n\n"
+                "- **Airflow & Spacing:** Ensure plants have enough room so sunlight dries morning dew quickly.\n"
+                "- **Mulching:** Add dry straw or organic mulch to keep moisture steady and stop soil splash.\n"
+                "- **Balanced Nutrition:** Avoid excess nitrogen; provide balanced compost, potash, and micronutrients."
+            ),
+        ]
+        return _pick_non_repeating(care_en, prev_assistant_msgs)
+
+    if _has_keyword(q, ("symptom", "sign", "look", "spot", "leaf", "लक्षण")):
         if is_hi:
             return f"### {plant} ({disease}) के लक्षण\n\n{symptoms_txt or '- पत्तियों पर असामान्य धब्बे, रंग बदलना या किनारे सूखना।'}"
         return f"### Visual Symptoms for {plant} ({disease})\n\n{symptoms_txt or body}"
 
-    if any(w in q for w in ("organic", "natural", "neem", "home", "bio", "जैविक", "नीम")):
+    if _has_keyword(q, ("organic", "natural", "neem", "home", "bio", "जैविक", "नीम")):
         if is_hi:
             return (
                 f"### {plant} ({disease}) के लिए जैविक उपाय\n\n"
@@ -166,7 +258,7 @@ def _format_offline_fallback(
             "- Apply compost tea or *Trichoderma*-enriched organic matter around the root zone to boost vigor."
         )
 
-    if any(w in q for w in ("treat", "cure", "medicine", "fungicide", "spray", "chemical", "control", "उपचार", "दवा")):
+    if _has_keyword(q, ("treat", "cure", "medicine", "fungicide", "spray", "chemical", "control", "उपचार", "दवा")):
         if is_hi:
             return (
                 f"### {plant} ({disease}) का उपचार\n\n"
@@ -179,7 +271,7 @@ def _format_offline_fallback(
         )
         return f"### Recommended Treatment & Management for {plant} ({disease})\n\n{ans}"
 
-    if any(w in q for w in ("water", "irrigat", "rain", "humid", "moisture", "पानी", "सिंचाई", "बारिश")):
+    if _has_keyword(q, ("water", "irrigat", "rain", "humid", "moisture", "पानी", "सिंचाई", "बारिश")):
         if is_hi:
             return (
                 f"### {plant} के लिए सिंचाई सावधानियां\n\n"
@@ -245,10 +337,7 @@ def _format_offline_fallback(
             ),
         ]
 
-    for stage_answer in stages:
-        if stage_answer not in prev_assistant_msgs:
-            return stage_answer
-    return stages[len(prev_assistant_msgs) % len(stages)]
+    return _pick_non_repeating(stages, prev_assistant_msgs)
 
 
 def generate_advisory_node(state: PlantCareState) -> PlantCareState:
@@ -276,7 +365,11 @@ def generate_advisory_node(state: PlantCareState) -> PlantCareState:
     if not model or model == "gemini-3.8-flash":
         model = "gemini-2.5-flash"
 
-    history_text = "\n".join(f"{m.get('role', 'user').title()}: {m.get('text', '')}" for m in history[-6:])
+    history_text = "\n".join(
+        f"{str(m.get('role', 'user')).title()}: {str(m.get('text', ''))}"
+        for m in history[-6:]
+        if isinstance(m, dict)
+    )
     lang_instruction = (
         "Respond clearly in simple Hindi (हिंदी देवनागरी) so farmers can easily understand."
         if lang == "hi"
@@ -288,8 +381,9 @@ def generate_advisory_node(state: PlantCareState) -> PlantCareState:
         prompt = ChatPromptTemplate.from_messages([
             (
                 "system",
-                f"You are PlantCare AI, a helpful agricultural assistant. {lang_instruction} "
-                "Answer strictly using the retrieved knowledge below. Do not repeat earlier answers verbatim; "
+                f"You are PlantCare AI, a friendly, human-like agricultural assistant. {lang_instruction} "
+                "Understand casual human phrasing, typos, and Hinglish (such as 'or sumthing', 'process to care plant', 'paani kab dein'). "
+                "Answer naturally using the retrieved knowledge below. Do not repeat earlier answers verbatim; "
                 "if the user asks 'another' or 'more', provide new distinct precautions. "
                 "Do not invent chemical dosages. Recommend consulting local agricultural experts for severe outbreaks.",
             ),
@@ -312,7 +406,13 @@ def generate_advisory_node(state: PlantCareState) -> PlantCareState:
             "question": question or "Explain this condition and provide disease details, treatment, and precautions.",
             "context": context or "No relevant documents found in reference library.",
         })
-        return {"advisory_answer": resp.content}
+        content = resp.content
+        if isinstance(content, list):
+            content = "\n".join(
+                str(part.get("text", part)) if isinstance(part, dict) else str(part)
+                for part in content
+            )
+        return {"advisory_answer": str(content)}
     except Exception:
         return {
             "advisory_answer": _format_offline_fallback(
@@ -384,7 +484,7 @@ def answer_followup(
     disease: str,
     question: str,
     class_name: str = "",
-    history: list[dict[str, str]] | None = None,
+    history: list[dict[str, Any]] | None = None,
     lang: str = "en",
 ) -> dict[str, Any]:
     clean_plant = (plant or "General Crops").strip()
@@ -393,7 +493,8 @@ def answer_followup(
         "ml_result": {
             "plant": clean_plant,
             "disease": clean_disease,
-            "class_name": class_name or (f"{clean_plant}___{clean_disease}".lower().replace(" ", "_") if clean_plant != "General Crops" else ""),
+            "class_name": class_name
+            or (f"{clean_plant}___{clean_disease}".lower().replace(" ", "_") if clean_plant != "General Crops" else ""),
             "confidence": 1.0,
         },
         "question": question,

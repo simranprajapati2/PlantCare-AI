@@ -16,7 +16,6 @@ import {
   UploadCloud,
 } from "lucide-react";
 import MarkdownView from "../components/MarkdownView.jsx";
-import WeatherCard from "../components/WeatherCard.jsx";
 
 const QUICK_QS = {
   en: [
@@ -166,8 +165,11 @@ export default function DiagnosePage({ apiBase, lang, user, onSaveHistory }) {
         }),
       });
       const d = await r.json();
-      if (!r.ok) throw new Error(d.detail || "Unable to fetch answer.");
-      setChat((c) => [...c, { role: "assistant", text: d.answer }]);
+      if (!r.ok) {
+        const msg = Array.isArray(d.detail) ? d.detail.map((x) => x.msg || JSON.stringify(x)).join(", ") : d.detail;
+        throw new Error(typeof msg === "string" ? msg : JSON.stringify(msg || "Unable to fetch answer."));
+      }
+      setChat((c) => [...c, { role: "assistant", text: typeof d.answer === "string" ? d.answer : JSON.stringify(d.answer) }]);
     } catch (err) {
       setChat((c) => [...c, { role: "assistant", text: err.message || "Specialist reply unavailable." }]);
     } finally {
@@ -326,8 +328,6 @@ export default function DiagnosePage({ apiBase, lang, user, onSaveHistory }) {
               <ShieldCheck size={15} /> {isHi ? "गैर-पत्ती फोटो अपने आप हटा दी जाती हैं।" : "Non-leaf images and unsupported plants are automatically skipped."}
             </div>
           </section>
-
-          <WeatherCard apiBase={apiBase} lang={lang} />
         </div>
 
         <section className="panel result-panel">

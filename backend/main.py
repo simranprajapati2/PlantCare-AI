@@ -6,6 +6,7 @@ Provides user authentication, leaf diagnosis, crop encyclopedia search, and care
 import os
 import threading
 from pathlib import Path
+from typing import Any
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -126,7 +127,7 @@ class ChatRequest(BaseModel):
     question: str
     confidence: float | None = None
     class_name: str = ""
-    history: list[dict[str, str]] = []
+    history: list[dict[str, Any]] = []
     lang: str = "en"
 
 

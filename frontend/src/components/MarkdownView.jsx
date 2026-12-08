@@ -15,7 +15,13 @@ function renderInline(text) {
 
 export default function MarkdownView({ text }) {
   if (!text) return null;
-  const lines = String(text).split(/\r?\n/);
+  let safeText = text;
+  if (typeof text !== "string") {
+    safeText = Array.isArray(text)
+      ? text.map((p) => (typeof p === "string" ? p : p?.text || JSON.stringify(p))).join("\n")
+      : text?.text || JSON.stringify(text);
+  }
+  const lines = String(safeText).split(/\r?\n/);
   const blocks = [];
   let bullets = [];
 
