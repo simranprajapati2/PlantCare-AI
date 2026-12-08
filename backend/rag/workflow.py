@@ -42,9 +42,6 @@ def get_vectorstore(force_refresh: bool = False) -> QdrantVectorStore:
 
     if _CACHED_VS is None:
         embeddings = get_embeddings()
-        url = os.getenv("QDRANT_URL", "").strip()
-        if not url and not LOCAL_QDRANT_DIR.exists():
-            ingest_knowledge()
         client = get_qdrant_client()
         if not client.collection_exists(COLLECTION):
             ingest_knowledge()

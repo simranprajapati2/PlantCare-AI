@@ -26,21 +26,38 @@ MODEL = os.getenv("HF_EMBEDDING_MODEL", os.getenv("EMBEDDING_MODEL", "sentence-t
 COLLECTION = os.getenv("QDRANT_COLLECTION", "plantcare_knowledge")
 
 
+_CACHED_CLIENT: QdrantClient | None = None
+_CACHED_EMBEDDINGS: HuggingFaceEmbeddings | None = None
+
+
 def get_embeddings() -> HuggingFaceEmbeddings:
-    return HuggingFaceEmbeddings(
-        model_name=MODEL,
-        model_kwargs={"device": "cpu"},
-        encode_kwargs={"normalize_embeddings": True},
-    )
+    global _CACHED_EMBEDDINGS
+    if _CACHED_EMBEDDINGS is None:
+        _CACHED_EMBEDDINGS = HuggingFaceEmbeddings(
+            model_name=MODEL,
+            model_kwargs={"device": "cpu"},
+            encode_kwargs={"normalize_embeddings": True},
+        )
+    return _CACHED_EMBEDDINGS
 
 
 def get_qdrant_client() -> QdrantClient:
+    global _CACHED_CLIENT
     url = os.getenv("QDRANT_URL", "").strip()
     key = os.getenv("QDRANT_API_KEY", "").strip() or None
     if url:
         return QdrantClient(url=url, api_key=key)
+
+    if _CACHED_CLIENT is not None:
+        return _CACHED_CLIENT
+
     LOCAL_QDRANT_DIR.mkdir(parents=True, exist_ok=True)
-    return QdrantClient(path=str(LOCAL_QDRANT_DIR))
+    try:
+        _CACHED_CLIENT = QdrantClient(path=str(LOCAL_QDRANT_DIR))
+    except Exception:
+        # Fallback to in-memory Qdrant if local folder is locked across worker reloads
+        _CACHED_CLIENT = QdrantClient(location=":memory:")
+    return _CACHED_CLIENT
 
 
 def load_and_chunk() -> list[Document]:

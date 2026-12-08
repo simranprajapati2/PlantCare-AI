@@ -500,7 +500,7 @@ def render_library():
             query = st.text_input("Type any plant, symptom, or disease", value=selected_chip or "")
             if query.strip():
                 try:
-                    vs = init_services()
+                    vs = get_vectorstore()
                     docs = vs.similarity_search(query.strip(), k=4)
                     for d in docs:
                         src = d.metadata.get("source", "Care Guide")
@@ -523,12 +523,14 @@ def render_library():
                 with st.spinner("Updating care library..."):
                     count = ingest_knowledge()
                     get_vectorstore(force_refresh=True)
+                    init_services.clear()
                 st.success(f"Added '{guide_file.name}' ({count} guide sections ready to search).")
 
             if st.button("🔄 Refresh Care Library", type="secondary"):
                 with st.spinner("Refreshing..."):
                     count = ingest_knowledge()
                     get_vectorstore(force_refresh=True)
+                    init_services.clear()
                 st.success(f"Library refreshed ({count} sections ready).")
 
     st.write("")
